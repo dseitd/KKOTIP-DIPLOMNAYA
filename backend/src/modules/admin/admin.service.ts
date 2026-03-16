@@ -88,6 +88,29 @@ export class AdminService {
     ]);
   }
 
+  async deleteUser(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
+
+    if (user.role === 'ADMIN') {
+      throw new ForbiddenException('Нельзя удалить главного администратора');
+    }
+
+    const [ownBrand, anyOrder] = await Promise.all([
+      this.prisma.brand.findFirst({ where: { ownerId: userId } }),
+      this.prisma.order.findFirst({ where: { userId } }),
+    ]);
+
+    if (ownBrand || anyOrder) {
+      throw new ForbiddenException(
+        'Нельзя удалить пользователя, у которого есть бренд или заказы',
+      );
+    }
+
+    await this.prisma.user.delete({ where: { id: userId } });
+  }
+
   async setUserRole(
     userId: string,
     role: 'CUSTOMER' | 'BRAND_OWNER' | 'ADMIN',
@@ -106,18 +129,6 @@ export class AdminService {
       });
       if (existingAdmin && existingAdmin.id !== userId) {
         throw new ForbiddenException('Уже существует главный администратор');
-      }
-    }
-
-    // Нельзя понизить владельца бренда до клиента/другой роли, пока за ним закреплён бренд
-    if (role !== 'BRAND_OWNER') {
-      const ownBrand = await this.prisma.brand.findFirst({
-        where: { ownerId: userId },
-      });
-      if (ownBrand) {
-        throw new ForbiddenException(
-          'Нельзя убрать роль владельца бренда, пока за пользователем закреплён бренд',
-        );
       }
     }
 
@@ -165,10 +176,30 @@ export class AdminService {
             isActive: true,
           },
         });
-      } else if (!existingBrand.isVerified) {
+      } else {
         await this.prisma.brand.update({
           where: { id: existingBrand.id },
-          data: { isVerified: true },
+          data: { isVerified: true, isActive: true },
+        });
+        await this.prisma.product.updateMany({
+          where: { brandId: existingBrand.id },
+          data: { isActive: true },
+        });
+      }
+    } else {
+      // Если снимаем роль владельца бренда — мягко отключаем бренд и его товары,
+      // чтобы они пропали с витрины, но остались в базе.
+      const ownBrand = await this.prisma.brand.findFirst({
+        where: { ownerId: userId },
+      });
+      if (ownBrand) {
+        await this.prisma.brand.update({
+          where: { id: ownBrand.id },
+          data: { isActive: false },
+        });
+        await this.prisma.product.updateMany({
+          where: { brandId: ownBrand.id },
+          data: { isActive: false },
         });
       }
     }

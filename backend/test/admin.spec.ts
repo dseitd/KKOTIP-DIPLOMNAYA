@@ -18,6 +18,9 @@ function createMockPrisma() {
       create: vi.fn(),
       update: vi.fn(),
     },
+    product: {
+      updateMany: vi.fn(),
+    },
   } as unknown as PrismaService;
 }
 
@@ -134,7 +137,7 @@ describe('AdminService', () => {
       });
     });
 
-    it('should verify existing brand when upgrading to BRAND_OWNER', async () => {
+    it('should verify and activate existing brand (and products) when upgrading to BRAND_OWNER', async () => {
       (prisma.user.findUniqueOrThrow as any).mockResolvedValue({
         id: 'u1',
         role: 'CUSTOMER',
@@ -153,16 +156,59 @@ describe('AdminService', () => {
         ownerId: 'u1',
         isVerified: false,
       });
+      (prisma.product.updateMany as any).mockResolvedValue({ count: 3 });
 
       const result = await service.setUserRole('u1', 'BRAND_OWNER');
 
       expect(prisma.brand.update).toHaveBeenCalledWith({
         where: { id: 'b1' },
-        data: { isVerified: true },
+        data: { isVerified: true, isActive: true },
+      });
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { brandId: 'b1' },
+        data: { isActive: true },
       });
       expect(result).toMatchObject({
         id: 'u1',
         role: 'BRAND_OWNER',
+      });
+    });
+
+    it('should deactivate brand and products when downgrading BRAND_OWNER to CUSTOMER', async () => {
+      (prisma.user.findUniqueOrThrow as any).mockResolvedValue({
+        id: 'u1',
+        role: 'BRAND_OWNER',
+        name: 'Brand Owner',
+        email: 'owner@merchwork.ru',
+      });
+      (prisma.user.findFirst as any).mockResolvedValue(null);
+      (prisma.user.update as any).mockResolvedValue({
+        id: 'u1',
+        email: 'owner@merchwork.ru',
+        name: 'Brand Owner',
+        role: 'CUSTOMER',
+      });
+      (prisma.brand.findFirst as any).mockResolvedValue({
+        id: 'b1',
+        ownerId: 'u1',
+        isVerified: true,
+        isActive: true,
+      });
+      (prisma.product.updateMany as any).mockResolvedValue({ count: 5 });
+
+      const result = await service.setUserRole('u1', 'CUSTOMER');
+
+      expect(prisma.brand.update).toHaveBeenCalledWith({
+        where: { id: 'b1' },
+        data: { isActive: false },
+      });
+      expect(prisma.product.updateMany).toHaveBeenCalledWith({
+        where: { brandId: 'b1' },
+        data: { isActive: false },
+      });
+      expect(result).toMatchObject({
+        id: 'u1',
+        role: 'CUSTOMER',
       });
     });
   });

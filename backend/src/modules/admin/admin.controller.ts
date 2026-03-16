@@ -36,6 +36,11 @@ export class AdminController {
     return this.admin.setUserRole(id, role);
   }
 
+  @Delete('users/:id')
+  deleteUser(@Param('id') id: string) {
+    return this.admin.deleteUser(id);
+  }
+
   @Patch('brands/:id/verify')
   verifyBrand(@Param('id') id: string) {
     return this.admin.verifyBrand(id);

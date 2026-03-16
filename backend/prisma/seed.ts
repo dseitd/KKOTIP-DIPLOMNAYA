@@ -44,19 +44,44 @@ async function main() {
   });
 
   const brand = await prisma.brand.upsert({
-    where: { slug: 'kuok-merch' },
-    update: {},
+    where: { ownerId: brandOwner.id }, // owner_id уникален, сидер идемпотентен
+    update: {
+      slug: 'kuok-merch',
+      name: 'KUOK Merch',
+      description:
+        'Официальный мерч KUOK. Лимитированные коллекции, уникальный дизайн.',
+      isVerified: true,
+      socialLinks: { instagram: '@kuok', telegram: '@kuok_official' },
+    },
     create: {
       slug: 'kuok-merch',
       name: 'KUOK Merch',
-      description: 'Официальный мерч KUOK. Лимитированные коллекции, уникальный дизайн.',
+      description:
+        'Официальный мерч KUOK. Лимитированные коллекции, уникальный дизайн.',
       ownerId: brandOwner.id,
       isVerified: true,
       socialLinks: { instagram: '@kuok', telegram: '@kuok_official' },
     },
   });
 
-  const products = [
+  type SeedProduct = {
+    name: string;
+    price: number;
+    stock: number;
+    totalEdition?: number;
+    isLimited?: boolean;
+    category?: string;
+    isFeatured?: boolean;
+    description?: string;
+    brandDescription?: string;
+    images?: string[];
+    sizes?: string[];
+    color?: string;
+    colorName?: string;
+    tags?: string[];
+  };
+
+  const products: SeedProduct[] = [
     {
       name: 'Oversized Hoodie "NEON"',
       price: 5990,
@@ -65,8 +90,19 @@ async function main() {
       isLimited: true,
       category: 'hoodies',
       isFeatured: true,
-      description: 'Оверсайз худи из плотного хлопка с капюшоном и карманом-кенгуру. Яркая неоновая графика на спине и груди. Унисекс, свободный крой.',
-      brandDescription: 'NEON — это про то, чтобы не теряться в серости. Мы вложили в эту вещь идею: ты не фон, ты тот, кто подсвечивает пространство вокруг. Носи с уверенностью.',
+      description:
+        'Оверсайз худи из плотного хлопка с капюшоном и карманом-кенгуру. Яркая неоновая графика на спине и груди. Унисекс, свободный крой.',
+      brandDescription:
+        'NEON — это про то, чтобы не теряться в серости. Мы вложили в эту вещь идею: ты не фон, ты тот, кто подсвечивает пространство вокруг. Носи с уверенностью.',
+      images: [
+        'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1543076447-215ad9ba6923?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=80',
+      ],
+      sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+      color: '#111827',
+      colorName: 'Графитовый',
+      tags: ['hoodie', 'oversized', 'unisex', 'streetwear'],
     },
     {
       name: 'Graphic Tee "SIGNAL"',
@@ -76,8 +112,19 @@ async function main() {
       isLimited: true,
       category: 'tshirts',
       isFeatured: true,
-      description: 'Футболка из мягкого кулирного полотна с уникальным принтом. Классический крой, удобная посадка. Состав: 100% хлопок.',
-      brandDescription: 'SIGNAL — наш способ сказать: мы на одной волне. Каждый принт здесь про связь между людьми и идеями. Носи как опознавательный знак своих ценностей.',
+      description:
+        'Футболка из мягкого кулирного полотна с уникальным принтом. Классический крой, удобная посадка. Состав: 100% хлопок.',
+      brandDescription:
+        'SIGNAL — наш способ сказать: мы на одной волне. Каждый принт здесь про связь между людьми и идеями. Носи как опознавательный знак своих ценностей.',
+      images: [
+        'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=900&q=80',
+      ],
+      sizes: ['XS', 'S', 'M', 'L', 'XL'],
+      color: '#F9FAFB',
+      colorName: 'Белый',
+      tags: ['tshirt', 'graphic', 'unisex', 'casual'],
     },
     {
       name: 'Cap "STATIC"',
@@ -85,8 +132,18 @@ async function main() {
       stock: 80,
       category: 'accessories',
       isFeatured: true,
-      description: 'Бейсболка с вышитой эмблемой. Регулируемая застёжка, плотная посадка. Подходит под любой образ.',
-      brandDescription: 'STATIC — не шум, а устойчивый сигнал. В этой кепке заложена идея: твой стиль не мимолётен, он часть твоей идентичности. Носи как символ принадлежности к тем, кто выбирает осознанно.',
+      description:
+        'Бейсболка с вышитой эмблемой. Регулируемая застёжка, плотная посадка. Подходит под любой образ.',
+      brandDescription:
+        'STATIC — не шум, а устойчивый сигнал. В этой кепке заложена идея: твой стиль не мимолётен, он часть твоей идентичности. Носи как символ принадлежности к тем, кто выбирает осознанно.',
+      images: [
+        'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1528701800489-20be3c30c1d5?auto=format&fit=crop&w=1200&q=80',
+      ],
+      sizes: [],
+      color: '#000000',
+      colorName: 'Чёрный',
+      tags: ['cap', 'accessory', 'unisex'],
     },
     {
       name: 'Cargo Pants "GRID"',
@@ -96,16 +153,36 @@ async function main() {
       isLimited: true,
       category: 'pants',
       isFeatured: true,
-      description: 'Карго с объёмными карманами и удобной посадкой. Прочная ткань, металлическая фурнитура. Унисекс.',
-      brandDescription: 'GRID — про порядок в хаосе. Мы сделали эти штаны для тех, кто ценит функциональность и визуальную чёткость. Каждый карман — место для чего-то важного. Философия: собери своё и двигайся дальше.',
+      description:
+        'Карго с объёмными карманами и удобной посадкой. Прочная ткань, металлическая фурнитура. Унисекс.',
+      brandDescription:
+        'GRID — про порядок в хаосе. Мы сделали эти штаны для тех, кто ценит функциональность и визуальную чёткость. Каждый карман — место для чего-то важного. Философия: собери своё и двигайся дальше.',
+      images: [
+        'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1528701800489-20be3c30c1d5?auto=format&fit=crop&w=1200&q=80',
+      ],
+      sizes: ['XS', 'S', 'M', 'L', 'XL'],
+      color: '#111827',
+      colorName: 'Угольный',
+      tags: ['pants', 'cargo', 'unisex', 'utility'],
     },
     {
       name: 'Socks Pack x3',
       price: 990,
       stock: 200,
       category: 'accessories',
-      description: 'Набор из трёх пар носков с минималистичным принтом. Хлопок с добавлением эластана, держат форму после стирки.',
-      brandDescription: 'Мелочи решают. Три пары носков — это не просто аксессуар, а то, с чего начинается ощущение «своего» образа. Мы вложили в дизайн идею: даже то, что не видно, может быть твоим знаком.',
+      description:
+        'Набор из трёх пар носков с минималистичным принтом. Хлопок с добавлением эластана, держат форму после стирки.',
+      brandDescription:
+        'Мелочи решают. Три пары носков — это не просто аксессуар, а то, с чего начинается ощущение «своего» образа. Мы вложили в дизайн идею: даже то, что не видно, может быть твоим знаком.',
+      images: [
+        'https://images.unsplash.com/photo-1604177091074-44a3dba97d53?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1542282088-fe8426682b8f?auto=format&fit=crop&w=1200&q=80',
+      ],
+      sizes: ['36–38', '39–41', '42–44'],
+      color: '#111827',
+      colorName: 'Чёрный с акцентом',
+      tags: ['socks', 'pack', 'accessory'],
     },
     {
       name: 'Hoodie "VOID"',
@@ -115,15 +192,28 @@ async function main() {
       isLimited: true,
       category: 'hoodies',
       isFeatured: true,
-      description: 'Чёрный худи оверсайз с минималистичной графикой. Плотный хлопок, капюшон с верёвкой, карман-кенгуру. Лимитированная серия.',
-      brandDescription: 'VOID — это не пустота, а пространство возможностей. Мы верим: в тишине и лаконичности рождается сила. Эта вещь для тех, кто не кричит, а действует. Каждый экземпляр — часть ограниченного тиража, как и твоя уникальность.',
+      description:
+        'Чёрный худи оверсайз с минималистичной графикой. Плотный хлопок, капюшон с верёвкой, карман-кенгуру. Лимитированная серия.',
+      brandDescription:
+        'VOID — это не пустота, а пространство возможностей. Мы верим: в тишине и лаконичности рождается сила. Эта вещь для тех, кто не кричит, а действует. Каждый экземпляр — часть ограниченного тиража, как и твоя уникальность.',
+      images: [
+        'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?auto=format&fit=crop&w=1200&q=80',
+        'https://images.unsplash.com/photo-1543076447-215ad9ba6923?auto=format&fit=crop&w=1200&q=80',
+      ],
+      sizes: ['S', 'M', 'L', 'XL'],
+      color: '#000000',
+      colorName: 'Глубокий чёрный',
+      tags: ['hoodie', 'limited', 'black'],
     },
-  ];
+  ] as const;
 
   for (const p of products) {
-    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const description = (p as { description?: string }).description;
-    const brandDescription = (p as { brandDescription?: string }).brandDescription;
+    const slug = p.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const description = p.description;
+    const brandDescription = p.brandDescription;
     await prisma.product.upsert({
       where: { brandId_slug: { brandId: brand.id, slug } },
       update: {
@@ -142,12 +232,14 @@ async function main() {
         category: p.category,
         isFeatured: p.isFeatured ?? false,
         brandId: brand.id,
-        images: ['/placeholder-product.webp'],
+        images: (p.images ?? ['/placeholder-product.webp']) as any,
         videos: [],
-        sizes: ['XS', 'S', 'M', 'L', 'XL'],
-        color: '#000000',
-        colorName: 'Черный',
-        tags: ['merch', 'streetwear', p.category],
+        sizes: (p.sizes ?? ['XS', 'S', 'M', 'L', 'XL']) as any,
+        color: p.color ?? '#000000',
+        colorName: p.colorName ?? 'Черный',
+        tags: (p.tags ?? ['merch', 'streetwear', p.category]).filter(
+          (t): t is string => typeof t === 'string',
+        ) as any,
       },
     });
   }

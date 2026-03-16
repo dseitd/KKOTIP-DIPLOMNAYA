@@ -27,7 +27,11 @@ export function AdminPage() {
     mutationFn: async (sections: PageSection[]): Promise<void> => {
       await api.put('/pages/site/home', { sections, isPublished: true });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-home-page'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-home-page'] });
+      // чтобы публичная главная сразу подхватила изменения
+      queryClient.invalidateQueries({ queryKey: ['pages', 'home'] });
+    },
   });
 
   if (!user || user.role !== 'ADMIN') {
@@ -185,6 +189,12 @@ function UsersTab() {
     },
   });
 
+  const removeUser = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/users/${id}`),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['admin-users'], exact: false }),
+  });
+
   const roleLabel = (role: User['role']) => {
     switch (role) {
       case 'CUSTOMER':
@@ -256,6 +266,24 @@ function UsersTab() {
               >
                 {u.isActive ? 'Заблокировать' : 'Разблокировать'}
               </Button>
+              {u.role !== 'ADMIN' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'Удалить пользователя? Нельзя удалить пользователя с брендом или заказами.',
+                      )
+                    ) {
+                      removeUser.mutate(u.id);
+                    }
+                  }}
+                >
+                  Удалить
+                </Button>
+              )}
             </div>
           </div>
         ))}
