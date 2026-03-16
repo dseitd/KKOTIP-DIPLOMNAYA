@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -27,7 +27,15 @@ export class AdminService {
     };
   }
 
-  async getUsers(page = 1, limit = 20) {
+  async getUsers(page = 1, limit = 20, email?: string) {
+    const where = email
+      ? {
+          email: {
+            contains: email,
+            mode: 'insensitive' as const,
+          },
+        }
+      : undefined;
     const [items, total] = await Promise.all([
       this.prisma.user.findMany({
         skip: (page - 1) * limit,
@@ -40,15 +48,19 @@ export class AdminService {
           isActive: true,
           createdAt: true,
         },
+        where,
         orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.user.count(),
+      this.prisma.user.count({ where }),
     ]);
     return { items, total, page, totalPages: Math.ceil(total / limit) };
   }
 
   async toggleUserActive(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (user.role === 'ADMIN') {
+      throw new ForbiddenException('Главного администратора нельзя заблокировать');
+    }
     return this.prisma.user.update({
       where: { id: userId },
       data: { isActive: !user.isActive },
@@ -60,6 +72,77 @@ export class AdminService {
       where: { id: brandId },
       data: { isVerified: true },
     });
+  }
+
+  async setUserRole(
+    userId: string,
+    role: 'CUSTOMER' | 'BRAND_OWNER' | 'ADMIN',
+  ) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+
+    // Нельзя менять роль уже существующего админа
+    if (user.role === 'ADMIN' && role !== 'ADMIN') {
+      throw new ForbiddenException('Нельзя изменить роль главного администратора');
+    }
+
+    // Нельзя создавать второго админа
+    if (role === 'ADMIN' && user.role !== 'ADMIN') {
+      const existingAdmin = await this.prisma.user.findFirst({
+        where: { role: 'ADMIN' },
+      });
+      if (existingAdmin && existingAdmin.id !== userId) {
+        throw new ForbiddenException('Уже существует главный администратор');
+      }
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { role },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+
+    // Если пользователя повышают до владельца бренда и у него еще нет бренда —
+    // автоматически создаём черновой бренд, чтобы он появился в списке брендов.
+    if (role === 'BRAND_OWNER') {
+      const existingBrand = await this.prisma.brand.findFirst({
+        where: { ownerId: userId },
+      });
+      if (!existingBrand) {
+        const baseName = user.name || user.email.split('@')[0] || 'Brand';
+        const slugBase = baseName
+          .toLowerCase()
+          .replace(/[^a-z0-9\u0400-\u04FF]+/gi, '-')
+          .replace(/^-+|-+$/g, '');
+        let slug = slugBase || `brand-${userId.slice(0, 6)}`;
+        let counter = 1;
+        // Гарантируем уникальность slug
+        // eslint-disable-next-line no-constant-condition
+        while (true) {
+          const exists = await this.prisma.brand.findUnique({ where: { slug } });
+          if (!exists) break;
+          slug = `${slugBase}-${counter++}`;
+        }
+
+        await this.prisma.brand.create({
+          data: {
+            ownerId: userId,
+            name: baseName,
+            slug,
+            isVerified: false,
+            isActive: true,
+          },
+        });
+      }
+    }
+
+    return updated;
   }
 
   async getAuditLogs(page = 1, limit = 50) {

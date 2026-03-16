@@ -182,7 +182,15 @@ export function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Роль</p>
-                  <p className="font-medium">{user?.role}</p>
+                  <p className="font-medium">
+                    {user?.role === 'CUSTOMER'
+                      ? 'Клиент'
+                      : user?.role === 'BRAND_OWNER'
+                      ? 'Владелец бренда'
+                      : user?.role === 'ADMIN'
+                      ? 'Админ'
+                      : user?.role}
+                  </p>
                 </div>
                 <Button
                   variant="outline"

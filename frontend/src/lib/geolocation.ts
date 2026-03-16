@@ -97,7 +97,7 @@ export async function reverseGeocode(lat: number, lon: number): Promise<GeoAddre
   const res = await fetch(url.toString(), {
     headers: {
       'Accept-Language': 'ru',
-      'User-Agent': 'MerchWork/1.0 (address form; contact: support@merchwork.local)',
+      'User-Agent': 'MERCHWORK/1.0 (address form; contact: support@merchwork.ru)',
     },
   });
   if (!res.ok) return null;

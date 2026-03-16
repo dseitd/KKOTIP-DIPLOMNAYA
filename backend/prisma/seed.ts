@@ -9,10 +9,10 @@ async function main() {
   const userPass = await bcrypt.hash('User@2026!Secure', 12);
 
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@merchhub.com' },
+    where: { email: 'admin@merchwork.ru' },
     update: {},
     create: {
-      email: 'admin@merchhub.com',
+      email: 'admin@merchwork.ru',
       passwordHash: adminPass,
       name: 'Admin',
       role: UserRole.ADMIN,
@@ -21,10 +21,10 @@ async function main() {
   });
 
   const brandOwner = await prisma.user.upsert({
-    where: { email: 'brand@merchhub.com' },
+    where: { email: 'brand@merchwork.ru' },
     update: {},
     create: {
-      email: 'brand@merchhub.com',
+      email: 'brand@merchwork.ru',
       passwordHash: brandPass,
       name: 'KUOK Official',
       role: UserRole.BRAND_OWNER,
@@ -33,10 +33,10 @@ async function main() {
   });
 
   await prisma.user.upsert({
-    where: { email: 'user@merchhub.com' },
+    where: { email: 'user@merchwork.ru' },
     update: {},
     create: {
-      email: 'user@merchhub.com',
+      email: 'user@merchwork.ru',
       passwordHash: userPass,
       name: 'Test User',
       role: UserRole.CUSTOMER,
@@ -157,13 +157,13 @@ async function main() {
     update: {},
     create: {
       slug: 'home',
-      title: 'MERCHHUB — Маркетплейс мерча',
+      title: 'MERCHWORK — Маркетплейс мерча',
       sections: [
         {
           id: 'hero-1',
           type: 'hero',
           props: {
-            title: 'MERCHHUB',
+            title: 'MERCHWORK',
             subtitle: 'Весь мерч в одном месте',
             description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей',
             ctaText: 'Каталог',
@@ -179,16 +179,16 @@ async function main() {
         {
           id: 'brands-1',
           type: 'brandsShowcase',
-          props: { title: 'Бренды на MERCHHUB' },
+          props: { title: 'Бренды на MERCHWORK' },
         },
       ],
     },
   });
 
   console.log('Seed completed successfully');
-  console.log(`Admin: admin@merchhub.com / Admin@2026!Secure`);
-  console.log(`Brand: brand@merchhub.com / Brand@2026!Secure`);
-  console.log(`User: user@merchhub.com / User@2026!Secure`);
+  console.log(`Admin: admin@merchwork.ru / Admin@2026!Secure`);
+  console.log(`Brand: brand@merchwork.ru / Brand@2026!Secure`);
+  console.log(`User: user@merchwork.ru / User@2026!Secure`);
 }
 
 main()

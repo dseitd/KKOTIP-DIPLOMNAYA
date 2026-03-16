@@ -69,8 +69,8 @@ async function bootstrap() {
 
   if (config.get('NODE_ENV') !== 'production') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('MERCHHUB API')
-      .setDescription('Merch marketplace API')
+      .setTitle('MERCHWORK API')
+      .setDescription('MERCHWORK marketplace API')
       .setVersion('1.0')
       .addBearerAuth()
       .addCookieAuth('refreshToken')
@@ -80,7 +80,7 @@ async function bootstrap() {
   }
 
   await app.listen(port);
-  console.log(`MERCHHUB API running on http://localhost:${port}`);
+  console.log(`MERCHWORK API running on http://localhost:${port}`);
 }
 
 bootstrap();

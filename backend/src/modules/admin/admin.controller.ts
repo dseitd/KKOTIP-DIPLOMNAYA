@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Query, Body } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 
@@ -13,13 +13,27 @@ export class AdminController {
   }
 
   @Get('users')
-  getUsers(@Query('page') page?: number, @Query('limit') limit?: number) {
-    return this.admin.getUsers(page, limit);
+  getUsers(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('email') email?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    return this.admin.getUsers(pageNum, limitNum, email);
   }
 
   @Patch('users/:id/toggle')
   toggleUserActive(@Param('id') id: string) {
     return this.admin.toggleUserActive(id);
+  }
+
+  @Patch('users/:id/role')
+  setUserRole(
+    @Param('id') id: string,
+    @Body('role') role: 'CUSTOMER' | 'BRAND_OWNER' | 'ADMIN',
+  ) {
+    return this.admin.setUserRole(id, role);
   }
 
   @Patch('brands/:id/verify')

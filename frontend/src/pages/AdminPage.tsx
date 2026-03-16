@@ -9,6 +9,7 @@ import { PageBuilder } from '@/components/editor/PageBuilder';
 import { useAuthStore } from '@/stores/auth.store';
 import { formatPrice } from '@/lib/utils';
 import type { User, Brand, PageSection, SitePage } from '@/types';
+import { Link } from 'react-router';
 
 type Tab = 'stats' | 'users' | 'brands' | 'audit' | 'editor';
 
@@ -132,10 +133,13 @@ function StatsTab() {
 }
 
 function UsersTab() {
-  const { data } = useQuery({
-    queryKey: ['admin-users'],
+  const [search, setSearch] = useState('');
+  const { data, isFetching } = useQuery({
+    queryKey: ['admin-users', search],
     queryFn: () =>
-      api.get<{ items: User[] }>('/admin/users'),
+      api.get<{ items: User[] }>(
+        `/admin/users${search ? `?email=${encodeURIComponent(search)}` : ''}`,
+      ),
   });
   const queryClient = useQueryClient();
   const toggle = useMutation({
@@ -143,26 +147,83 @@ function UsersTab() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
   });
 
+  const setRole = useMutation({
+    mutationFn: ({ id, role }: { id: string; role: User['role'] }) =>
+      api.patch(`/admin/users/${id}/role`, { role }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
+  });
+
+  const roleLabel = (role: User['role']) => {
+    switch (role) {
+      case 'CUSTOMER':
+        return 'Клиент';
+      case 'BRAND_OWNER':
+        return 'Владелец бренда';
+      case 'ADMIN':
+        return 'Админ';
+      default:
+        return role;
+    }
+  };
+
   return (
-    <div className="space-y-3">
-      {(data?.items ?? []).map((u) => (
-        <div
-          key={u.id}
-          className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
-        >
-          <div>
-            <p className="font-medium">{u.name}</p>
-            <p className="text-sm text-muted-foreground">{u.email} · {u.role}</p>
-          </div>
-          <Button
-            size="sm"
-            variant={u.isActive ? 'destructive' : 'default'}
-            onClick={() => toggle.mutate(u.id)}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="email"
+          placeholder="Поиск по email…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-3 text-sm"
+        />
+        {isFetching && (
+          <span className="text-xs text-muted-foreground">Обновление списка…</span>
+        )}
+      </div>
+      <div className="space-y-3">
+        {(data?.items ?? []).map((u) => (
+          // В системе один главный админ: его нельзя заблокировать и сменить роль
+          <div
+            key={u.id}
+            className="flex items-center justify-between rounded-lg border border-border bg-card p-4 gap-4"
           >
-            {u.isActive ? 'Заблокировать' : 'Разблокировать'}
-          </Button>
-        </div>
-      ))}
+            <div className="min-w-0">
+              <p className="font-medium truncate">{u.name || 'Без имени'}</p>
+              <p className="text-sm text-muted-foreground truncate">
+                {u.email}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Роль:{' '}
+                <span className="font-medium">
+                  {u.role === 'ADMIN' ? 'Главный админ' : roleLabel(u.role)}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <select
+                className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                value={u.role}
+                disabled={u.role === 'ADMIN'}
+                onChange={(e) =>
+                  setRole.mutate({ id: u.id, role: e.target.value as User['role'] })
+                }
+              >
+                <option value="CUSTOMER">Клиент</option>
+                <option value="BRAND_OWNER">Владелец бренда</option>
+                <option value="ADMIN">Админ</option>
+              </select>
+              <Button
+                size="sm"
+                variant={u.isActive ? 'destructive' : 'default'}
+                disabled={u.role === 'ADMIN'}
+                onClick={() => toggle.mutate(u.id)}
+              >
+                {u.isActive ? 'Заблокировать' : 'Разблокировать'}
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -187,7 +248,16 @@ function BrandsTab() {
         >
           <div>
             <p className="font-medium">{b.name}</p>
-            <p className="text-sm text-muted-foreground">/{b.slug}</p>
+            <p className="text-sm text-muted-foreground">
+              <Link
+                to={`/brand/${b.slug}`}
+                className="text-primary hover:underline"
+                target="_blank"
+                rel="noreferrer"
+              >
+                /{b.slug}
+              </Link>
+            </p>
           </div>
           {!b.isVerified && (
             <Button size="sm" onClick={() => verify.mutate(b.id)}>

@@ -1,4 +1,4 @@
-# MERCHHUB Security Report
+# MERCHWORK Security Report
 
 ## OWASP Top 10 (2025) — Coverage
 

@@ -1,4 +1,4 @@
-# MERCHHUB — Маркетплейс мерча и малотиражной одежды
+# MERCHWORK — Маркетплейс мерча и малотиражной одежды
 
 ## Tech Stack
 
@@ -48,9 +48,9 @@ npm run dev
 
 | Role | Email | Password |
 |------|-------|----------|
-| Admin | admin@merchhub.com | Admin@2026!Secure |
-| Brand Owner | brand@merchhub.com | Brand@2026!Secure |
-| Customer | user@merchhub.com | User@2026!Secure |
+| Admin | admin@merchwork.ru | Admin@2026!Secure |
+| Brand Owner | brand@merchwork.ru | Brand@2026!Secure |
+| Customer | user@merchwork.ru | User@2026!Secure |
 
 ## Running Tests
 
