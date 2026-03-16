@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query, Body } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Query, Body, Delete } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 
@@ -39,6 +39,11 @@ export class AdminController {
   @Patch('brands/:id/verify')
   verifyBrand(@Param('id') id: string) {
     return this.admin.verifyBrand(id);
+  }
+
+  @Delete('brands/:id')
+  deleteBrand(@Param('id') id: string) {
+    return this.admin.deleteBrand(id);
   }
 
   @Get('audit')

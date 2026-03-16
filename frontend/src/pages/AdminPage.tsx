@@ -140,17 +140,49 @@ function UsersTab() {
       api.get<{ items: User[] }>(
         `/admin/users${search ? `?email=${encodeURIComponent(search)}` : ''}`,
       ),
+    // Чтобы роль менялась "сразу" и не было ощущения рассинхрона с вкладкой Бренды/главной
+    staleTime: 0,
   });
   const queryClient = useQueryClient();
   const toggle = useMutation({
     mutationFn: (id: string) => api.patch(`/admin/users/${id}/toggle`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['admin-users'], exact: false }),
   });
 
   const setRole = useMutation({
     mutationFn: ({ id, role }: { id: string; role: User['role'] }) =>
       api.patch(`/admin/users/${id}/role`, { role }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
+    onMutate: async ({ id, role }) => {
+      await queryClient.cancelQueries({ queryKey: ['admin-users'], exact: false });
+      const prev = queryClient.getQueriesData<{ items: User[] }>({
+        queryKey: ['admin-users'],
+      });
+
+      // Оптимистично обновляем роль, чтобы в UI сразу отразилось
+      queryClient.setQueriesData<{ items: User[] }>(
+        { queryKey: ['admin-users'], exact: false },
+        (old) => {
+          if (!old?.items) return old;
+          return {
+            ...old,
+            items: old.items.map((u) => (u.id === id ? { ...u, role } : u)),
+          };
+        },
+      );
+
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      // Откат оптимистичного апдейта
+      ctx?.prev?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['admin-brands'], exact: false });
+    },
   });
 
   const roleLabel = (role: User['role']) => {
@@ -200,18 +232,22 @@ function UsersTab() {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <select
-                className="h-9 rounded-md border border-border bg-background px-2 text-xs"
-                value={u.role}
-                disabled={u.role === 'ADMIN'}
-                onChange={(e) =>
-                  setRole.mutate({ id: u.id, role: e.target.value as User['role'] })
-                }
-              >
-                <option value="CUSTOMER">Клиент</option>
-                <option value="BRAND_OWNER">Владелец бренда</option>
-                <option value="ADMIN">Админ</option>
-              </select>
+              {u.role === 'ADMIN' ? (
+                <div className="h-9 px-3 inline-flex items-center rounded-md border border-border bg-muted text-xs text-muted-foreground">
+                  Главный админ
+                </div>
+              ) : (
+                <select
+                  className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                  value={u.role}
+                  onChange={(e) =>
+                    setRole.mutate({ id: u.id, role: e.target.value as User['role'] })
+                  }
+                >
+                  <option value="CUSTOMER">Клиент</option>
+                  <option value="BRAND_OWNER">Владелец бренда</option>
+                </select>
+              )}
               <Button
                 size="sm"
                 variant={u.isActive ? 'destructive' : 'default'}
@@ -238,6 +274,13 @@ function BrandsTab() {
     mutationFn: (id: string) => api.patch(`/admin/brands/${id}/verify`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-brands'] }),
   });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.delete(`/admin/brands/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'], exact: false });
+    },
+  });
 
   return (
     <div className="space-y-3">
@@ -259,14 +302,28 @@ function BrandsTab() {
               </Link>
             </p>
           </div>
-          {!b.isVerified && (
-            <Button size="sm" onClick={() => verify.mutate(b.id)}>
-              Верифицировать
+          <div className="flex items-center gap-2">
+            {!b.isVerified && (
+              <Button size="sm" onClick={() => verify.mutate(b.id)}>
+                Верифицировать
+              </Button>
+            )}
+            {b.isVerified && (
+              <span className="text-xs text-primary font-medium">✓ Верифицирован</span>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                if (window.confirm('Удалить бренд? Владелец потеряет статус владельца.')) {
+                  remove.mutate(b.id);
+                }
+              }}
+            >
+              Удалить
             </Button>
-          )}
-          {b.isVerified && (
-            <span className="text-xs text-primary font-medium">✓ Верифицирован</span>
-          )}
+          </div>
         </div>
       ))}
     </div>

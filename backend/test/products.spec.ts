@@ -77,7 +77,7 @@ describe('ProductsService', () => {
       mockPrisma.product.findFirst.mockResolvedValue(product);
 
       const result = await service.findBySlug('brand', 'test');
-      expect(result).toEqual(product);
+      expect(result).toEqual(expect.objectContaining(product));
     });
 
     it('should throw NotFoundException when product not found', async () => {

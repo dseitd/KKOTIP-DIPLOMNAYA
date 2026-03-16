@@ -74,6 +74,20 @@ export class AdminService {
     });
   }
 
+  async deleteBrand(brandId: string) {
+    const brand = await this.prisma.brand.findUniqueOrThrow({
+      where: { id: brandId },
+    });
+
+    await this.prisma.$transaction([
+      this.prisma.brand.delete({ where: { id: brandId } }),
+      this.prisma.user.update({
+        where: { id: brand.ownerId },
+        data: { role: 'CUSTOMER' },
+      }),
+    ]);
+  }
+
   async setUserRole(
     userId: string,
     role: 'CUSTOMER' | 'BRAND_OWNER' | 'ADMIN',
@@ -95,6 +109,18 @@ export class AdminService {
       }
     }
 
+    // Нельзя понизить владельца бренда до клиента/другой роли, пока за ним закреплён бренд
+    if (role !== 'BRAND_OWNER') {
+      const ownBrand = await this.prisma.brand.findFirst({
+        where: { ownerId: userId },
+      });
+      if (ownBrand) {
+        throw new ForbiddenException(
+          'Нельзя убрать роль владельца бренда, пока за пользователем закреплён бренд',
+        );
+      }
+    }
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: { role },
@@ -108,8 +134,8 @@ export class AdminService {
       },
     });
 
-    // Если пользователя повышают до владельца бренда и у него еще нет бренда —
-    // автоматически создаём черновой бренд, чтобы он появился в списке брендов.
+    // Если пользователя повышают до владельца бренда —
+    // гарантируем наличие (и верификацию) бренда, чтобы он появился в админке.
     if (role === 'BRAND_OWNER') {
       const existingBrand = await this.prisma.brand.findFirst({
         where: { ownerId: userId },
@@ -135,9 +161,14 @@ export class AdminService {
             ownerId: userId,
             name: baseName,
             slug,
-            isVerified: false,
+            isVerified: true,
             isActive: true,
           },
+        });
+      } else if (!existingBrand.isVerified) {
+        await this.prisma.brand.update({
+          where: { id: existingBrand.id },
+          data: { isVerified: true },
         });
       }
     }
