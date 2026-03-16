@@ -1,0 +1,111 @@
+import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'crypto';
+
+const prisma = new PrismaClient();
+
+// Палитры цветов для разных категорий
+const CLOTHING_COLORS = [
+  { hex: '#000000', name: 'Черный' },
+  { hex: '#FFFFFF', name: 'Белый' },
+  { hex: '#808080', name: 'Серый' },
+  { hex: '#FF0000', name: 'Красный' },
+  { hex: '#0000FF', name: 'Синий' },
+  { hex: '#008000', name: 'Зеленый' },
+];
+
+async function assignColors() {
+  console.log('🎨 Назначаем цвета товарам...');
+
+  // Получаем все товары
+  const products = await prisma.product.findMany({
+    include: { brand: true },
+  });
+
+  console.log(`Найдено товаров: ${products.length}`);
+
+  for (const product of products) {
+    // Генерируем variantGroupId для группы вариантов
+    const variantGroupId = randomUUID();
+
+    // Выбираем случайный основной цвет
+    const mainColor = CLOTHING_COLORS[Math.floor(Math.random() * CLOTHING_COLORS.length)];
+
+    // Обновляем основной товар
+    await prisma.product.update({
+      where: { id: product.id },
+      data: {
+        color: mainColor.hex,
+        colorName: mainColor.name,
+        variantGroupId,
+      },
+    });
+
+    console.log(`✓ ${product.name} - ${mainColor.name}`);
+
+    // Создаем 1-2 дополнительных цветовых варианта
+    const numVariants = Math.floor(Math.random() * 2) + 1; // 1 или 2 варианта
+    const usedColors = [mainColor.hex];
+
+    for (let i = 0; i < numVariants; i++) {
+      // Выбираем цвет, который еще не использовали
+      const availableColors = CLOTHING_COLORS.filter(c => !usedColors.includes(c.hex));
+      if (availableColors.length === 0) break;
+
+      const variantColor = availableColors[Math.floor(Math.random() * availableColors.length)];
+      usedColors.push(variantColor.hex);
+
+      // Создаем slug для варианта
+      const variantSlug = `${product.slug}-${variantColor.name.toLowerCase().replace(/\s+/g, '-')}`;
+
+      // Проверяем, не существует ли уже такой slug
+      const existing = await prisma.product.findFirst({
+        where: {
+          brandId: product.brandId,
+          slug: variantSlug,
+        },
+      });
+
+      if (existing) {
+        console.log(`  ⚠ Вариант ${variantSlug} уже существует, пропускаем`);
+        continue;
+      }
+
+      // Создаем вариант товара
+      await prisma.product.create({
+        data: {
+          name: product.name,
+          slug: variantSlug,
+          description: product.description,
+          price: product.price,
+          comparePrice: product.comparePrice,
+          brandId: product.brandId,
+          images: product.images,
+          videos: product.videos,
+          sizes: product.sizes,
+          color: variantColor.hex,
+          colorName: variantColor.name,
+          variantGroupId,
+          category: product.category,
+          tags: product.tags,
+          stock: Math.floor(Math.random() * 50) + 10, // Случайный остаток 10-60
+          totalEdition: product.totalEdition,
+          isLimited: product.isLimited,
+          isFeatured: false,
+        },
+      });
+
+      console.log(`  + Создан вариант: ${variantColor.name}`);
+    }
+  }
+
+  console.log('\n✅ Готово!');
+}
+
+assignColors()
+  .catch((e) => {
+    console.error('❌ Ошибка:', e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

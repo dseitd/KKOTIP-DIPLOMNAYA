@@ -1,0 +1,199 @@
+import { PrismaClient, UserRole } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const adminPass = await bcrypt.hash('Admin@2026!Secure', 12);
+  const brandPass = await bcrypt.hash('Brand@2026!Secure', 12);
+  const userPass = await bcrypt.hash('User@2026!Secure', 12);
+
+  const admin = await prisma.user.upsert({
+    where: { email: 'admin@merchhub.com' },
+    update: {},
+    create: {
+      email: 'admin@merchhub.com',
+      passwordHash: adminPass,
+      name: 'Admin',
+      role: UserRole.ADMIN,
+      isVerified: true,
+    },
+  });
+
+  const brandOwner = await prisma.user.upsert({
+    where: { email: 'brand@merchhub.com' },
+    update: {},
+    create: {
+      email: 'brand@merchhub.com',
+      passwordHash: brandPass,
+      name: 'KUOK Official',
+      role: UserRole.BRAND_OWNER,
+      isVerified: true,
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'user@merchhub.com' },
+    update: {},
+    create: {
+      email: 'user@merchhub.com',
+      passwordHash: userPass,
+      name: 'Test User',
+      role: UserRole.CUSTOMER,
+    },
+  });
+
+  const brand = await prisma.brand.upsert({
+    where: { slug: 'kuok-merch' },
+    update: {},
+    create: {
+      slug: 'kuok-merch',
+      name: 'KUOK Merch',
+      description: 'Официальный мерч KUOK. Лимитированные коллекции, уникальный дизайн.',
+      ownerId: brandOwner.id,
+      isVerified: true,
+      socialLinks: { instagram: '@kuok', telegram: '@kuok_official' },
+    },
+  });
+
+  const products = [
+    {
+      name: 'Oversized Hoodie "NEON"',
+      price: 5990,
+      stock: 100,
+      totalEdition: 200,
+      isLimited: true,
+      category: 'hoodies',
+      isFeatured: true,
+      description: 'Оверсайз худи из плотного хлопка с капюшоном и карманом-кенгуру. Яркая неоновая графика на спине и груди. Унисекс, свободный крой.',
+      brandDescription: 'NEON — это про то, чтобы не теряться в серости. Мы вложили в эту вещь идею: ты не фон, ты тот, кто подсвечивает пространство вокруг. Носи с уверенностью.',
+    },
+    {
+      name: 'Graphic Tee "SIGNAL"',
+      price: 2990,
+      stock: 150,
+      totalEdition: 150,
+      isLimited: true,
+      category: 'tshirts',
+      isFeatured: true,
+      description: 'Футболка из мягкого кулирного полотна с уникальным принтом. Классический крой, удобная посадка. Состав: 100% хлопок.',
+      brandDescription: 'SIGNAL — наш способ сказать: мы на одной волне. Каждый принт здесь про связь между людьми и идеями. Носи как опознавательный знак своих ценностей.',
+    },
+    {
+      name: 'Cap "STATIC"',
+      price: 1990,
+      stock: 80,
+      category: 'accessories',
+      isFeatured: true,
+      description: 'Бейсболка с вышитой эмблемой. Регулируемая застёжка, плотная посадка. Подходит под любой образ.',
+      brandDescription: 'STATIC — не шум, а устойчивый сигнал. В этой кепке заложена идея: твой стиль не мимолётен, он часть твоей идентичности. Носи как символ принадлежности к тем, кто выбирает осознанно.',
+    },
+    {
+      name: 'Cargo Pants "GRID"',
+      price: 7490,
+      stock: 50,
+      totalEdition: 50,
+      isLimited: true,
+      category: 'pants',
+      isFeatured: true,
+      description: 'Карго с объёмными карманами и удобной посадкой. Прочная ткань, металлическая фурнитура. Унисекс.',
+      brandDescription: 'GRID — про порядок в хаосе. Мы сделали эти штаны для тех, кто ценит функциональность и визуальную чёткость. Каждый карман — место для чего-то важного. Философия: собери своё и двигайся дальше.',
+    },
+    {
+      name: 'Socks Pack x3',
+      price: 990,
+      stock: 200,
+      category: 'accessories',
+      description: 'Набор из трёх пар носков с минималистичным принтом. Хлопок с добавлением эластана, держат форму после стирки.',
+      brandDescription: 'Мелочи решают. Три пары носков — это не просто аксессуар, а то, с чего начинается ощущение «своего» образа. Мы вложили в дизайн идею: даже то, что не видно, может быть твоим знаком.',
+    },
+    {
+      name: 'Hoodie "VOID"',
+      price: 6490,
+      stock: 75,
+      totalEdition: 100,
+      isLimited: true,
+      category: 'hoodies',
+      isFeatured: true,
+      description: 'Чёрный худи оверсайз с минималистичной графикой. Плотный хлопок, капюшон с верёвкой, карман-кенгуру. Лимитированная серия.',
+      brandDescription: 'VOID — это не пустота, а пространство возможностей. Мы верим: в тишине и лаконичности рождается сила. Эта вещь для тех, кто не кричит, а действует. Каждый экземпляр — часть ограниченного тиража, как и твоя уникальность.',
+    },
+  ];
+
+  for (const p of products) {
+    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const description = (p as { description?: string }).description;
+    const brandDescription = (p as { brandDescription?: string }).brandDescription;
+    await prisma.product.upsert({
+      where: { brandId_slug: { brandId: brand.id, slug } },
+      update: {
+        description: description ?? undefined,
+        brandDescription: brandDescription ?? undefined,
+      },
+      create: {
+        name: p.name,
+        slug,
+        description,
+        brandDescription,
+        price: p.price,
+        stock: p.stock,
+        totalEdition: p.totalEdition,
+        isLimited: p.isLimited ?? false,
+        category: p.category,
+        isFeatured: p.isFeatured ?? false,
+        brandId: brand.id,
+        images: ['/placeholder-product.webp'],
+        videos: [],
+        sizes: ['XS', 'S', 'M', 'L', 'XL'],
+        color: '#000000',
+        colorName: 'Черный',
+        tags: ['merch', 'streetwear', p.category],
+      },
+    });
+  }
+
+  await prisma.sitePage.upsert({
+    where: { slug: 'home' },
+    update: {},
+    create: {
+      slug: 'home',
+      title: 'MERCHHUB — Маркетплейс мерча',
+      sections: [
+        {
+          id: 'hero-1',
+          type: 'hero',
+          props: {
+            title: 'MERCHHUB',
+            subtitle: 'Весь мерч в одном месте',
+            description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей',
+            ctaText: 'Каталог',
+            ctaLink: '/catalog',
+            backgroundStyle: 'gradient',
+          },
+        },
+        {
+          id: 'featured-1',
+          type: 'featuredProducts',
+          props: { title: 'Горячие новинки', limit: 6 },
+        },
+        {
+          id: 'brands-1',
+          type: 'brandsShowcase',
+          props: { title: 'Бренды на MERCHHUB' },
+        },
+      ],
+    },
+  });
+
+  console.log('Seed completed successfully');
+  console.log(`Admin: admin@merchhub.com / Admin@2026!Secure`);
+  console.log(`Brand: brand@merchhub.com / Brand@2026!Secure`);
+  console.log(`User: user@merchhub.com / User@2026!Secure`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

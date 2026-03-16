@@ -1,0 +1,853 @@
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { ProductCard } from '@/components/catalog/ProductCard';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCartStore } from '@/stores/cart.store';
+import { useAuthStore } from '@/stores/auth.store';
+import { formatPrice, cn } from '@/lib/utils';
+import toast from 'react-hot-toast';
+import type { Product } from '@/types';
+
+function DiscountPercent({ price, compare }: { price: number; compare: number }) {
+  const pct = Math.round(((compare - price) / compare) * 100);
+  return (
+    <span className="text-xs font-bold text-red-400 bg-red-500/15 px-2 py-0.5 rounded-md">
+      −{pct}%
+    </span>
+  );
+}
+
+function StockBar({ stock, total }: { stock: number; total?: number }) {
+  const max = total || Math.max(stock * 2, 50);
+  const pct = Math.min((stock / max) * 100, 100);
+  const isLow = stock <= 10;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex justify-between text-xs">
+        <span className={isLow ? 'text-red-400' : 'text-muted-foreground'}>
+          {isLow ? 'Почти раскупили' : 'В наличии'}
+        </span>
+        <span className={cn('font-medium', isLow ? 'text-red-400' : 'text-foreground')}>
+          {stock} шт.
+        </span>
+      </div>
+      <div className="relative h-1.5 rounded-full overflow-visible">
+        {/* Phantom line - показывает максимальный тираж */}
+        <div className="absolute inset-0 h-1.5 bg-muted-foreground/20 rounded-full" />
+        {/* Active line - показывает текущий остаток */}
+        <div
+          style={{ width: `${pct}%` }}
+          className={cn(
+            'relative h-full rounded-full',
+            isLow ? 'bg-red-500' : 'bg-primary'
+          )}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function ProductPage() {
+  const navigate = useNavigate();
+  const { brandSlug, slug } = useParams<{ brandSlug: string; slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const showHint = searchParams.get('showHint') === 'true';
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxScale, setLightboxScale] = useState(1);
+  const [lightboxPos, setLightboxPos] = useState({ x: 0, y: 0 });
+  const [size, setSize] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [hintVisible, setHintVisible] = useState(false);
+  const [sizeChartOpen, setSizeChartOpen] = useState(false);
+  const { isAuthenticated } = useAuthStore();
+  const { items: cartItems, fetchCart, addItem } = useCartStore();
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
+  const sizeRef = useRef<HTMLDivElement>(null);
+  const lightboxContainerRef = useRef<HTMLDivElement>(null);
+  const [lightboxPanning, setLightboxPanning] = useState(false);
+  const lightboxPanStart = useRef<{ x: number; y: number; posX: number; posY: number } | null>(null);
+  const lightboxTouchStart = useRef<{ distance: number; centerX: number; centerY: number; scale: number; posX: number; posY: number } | null>(null);
+  const lightboxSingleTouch = useRef<{ x: number; y: number; posX: number; posY: number } | null>(null);
+
+  const LIGHTBOX_MIN_SCALE = 0.5;
+  const LIGHTBOX_MAX_SCALE = 5;
+  const handleLightboxMouseMove = useCallback((e: MouseEvent) => {
+    if (!lightboxPanStart.current) return;
+    setLightboxPos({
+      x: lightboxPanStart.current.posX + (e.clientX - lightboxPanStart.current.x),
+      y: lightboxPanStart.current.posY + (e.clientY - lightboxPanStart.current.y),
+    });
+  }, []);
+  const handleLightboxMouseUp = useCallback(() => {
+    lightboxPanStart.current = null;
+    setLightboxPanning(false);
+  }, []);
+
+  const { data: product, isLoading } = useQuery({
+    queryKey: ['product', brandSlug, slug],
+    queryFn: () => api.get<Product>(`/products/${brandSlug}/${slug}`),
+    enabled: !!brandSlug && !!slug,
+  });
+
+  const cartItemForProduct = product
+    ? cartItems.find(
+        (i) =>
+          i.productId === product.id &&
+          (product.sizes?.length ? (size ?? product.sizes[0]) === (i.size ?? '') : true)
+      )
+    : undefined;
+  const inCart = !!cartItemForProduct;
+  const cartQty = cartItemForProduct?.quantity ?? 0;
+
+  const { data: related } = useQuery({
+    queryKey: ['products', 'related', product?.brandId],
+    queryFn: () =>
+      api.get<{ items: Product[] }>(`/products?brandId=${product!.brandId}&limit=6`),
+    enabled: !!product?.brandId,
+  });
+
+  useEffect(() => {
+    if (isAuthenticated) fetchCart();
+  }, [isAuthenticated, fetchCart]);
+
+  useEffect(() => {
+    setSelectedImage(0);
+    const sizeParam = searchParams.get('size');
+    if (sizeParam && product?.sizes?.includes(sizeParam)) {
+      setSize(sizeParam);
+    } else if (product?.sizes?.length && cartItems.length > 0) {
+      // Переход из корзины: подставляем размер из корзины, если в URL нет
+      const inCartItem = cartItems.find((i) => i.productId === product.id);
+      if (inCartItem?.size && product.sizes.includes(inCartItem.size)) {
+        setSize(inCartItem.size);
+        setSearchParams((prev) => {
+          const p = new URLSearchParams(prev);
+          p.set('size', inCartItem.size!);
+          return p;
+        }, { replace: true });
+      } else {
+        setSize(null);
+      }
+    } else {
+      setSize(null);
+    }
+    setQuantity(1);
+    window.scrollTo(0, 0);
+  }, [brandSlug, slug, product, searchParams, cartItems, setSearchParams]);
+
+  useEffect(() => {
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false);
+    };
+    if (lightboxOpen) {
+      document.body.style.overflow = 'hidden';
+      window.addEventListener('keydown', onEscape);
+      setLightboxScale(1);
+      setLightboxPos({ x: 0, y: 0 });
+    }
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onEscape);
+    };
+  }, [lightboxOpen]);
+
+  useEffect(() => {
+    if (lightboxOpen) {
+      setLightboxScale(1);
+      setLightboxPos({ x: 0, y: 0 });
+    }
+  }, [lightboxOpen, selectedImage]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    window.addEventListener('mousemove', handleLightboxMouseMove);
+    window.addEventListener('mouseup', handleLightboxMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleLightboxMouseMove);
+      window.removeEventListener('mouseup', handleLightboxMouseUp);
+    };
+  }, [lightboxOpen, handleLightboxMouseMove, handleLightboxMouseUp]);
+
+  useEffect(() => {
+    if (!lightboxOpen || !lightboxContainerRef.current) return;
+    const el = lightboxContainerRef.current;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.15 : 0.15;
+      setLightboxScale((s) => Math.min(LIGHTBOX_MAX_SCALE, Math.max(LIGHTBOX_MIN_SCALE, s + delta)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [lightboxOpen]);
+
+  // Показываем подсказку при переходе с каталога
+  useEffect(() => {
+    if (showHint && product) {
+      setHintVisible(true);
+      
+      // Скроллим к панели выбора
+      setTimeout(() => {
+        if (sizeRef.current) {
+          sizeRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+
+      // Убираем подсказку через 5 секунд
+      const timer = setTimeout(() => {
+        setHintVisible(false);
+        setSearchParams({}, { replace: true });
+      }, 5000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [showHint, product, setSearchParams]);
+
+  const handleAddToCart = useCallback(async () => {
+    if (!product) return;
+    const s = product.sizes?.length ? (size ?? product.sizes[0]) : undefined;
+    const existingQty = cartItemForProduct?.quantity ?? 0;
+    const newQty = Math.min(product.stock, existingQty + quantity);
+    try {
+      await addItem(product.id, newQty, s, undefined);
+    } catch (err: unknown) {
+      const status = err && typeof err === 'object' && 'status' in err ? (err as { status: number }).status : 0;
+      const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: string }).message) : '';
+      if (status === 401) {
+        toast.error('Войдите в аккаунт, чтобы добавить товар в корзину');
+      } else {
+        toast.error(msg || 'Не удалось добавить в корзину');
+      }
+    }
+  }, [product, size, quantity, addItem, cartItemForProduct]);
+
+  const canAdd =
+    product &&
+    product.stock >= 1 &&
+    (product.sizes?.length ? !!size : true);
+
+  const handleLightboxMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    setLightboxPanning(true);
+    lightboxPanStart.current = { x: e.clientX, y: e.clientY, posX: lightboxPos.x, posY: lightboxPos.y };
+  };
+  const getTouchDistance = (t1: Touch, t2: Touch) =>
+    Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+  const getTouchCenter = (t1: Touch, t2: Touch) => ({
+    x: (t1.clientX + t2.clientX) / 2,
+    y: (t1.clientY + t2.clientY) / 2,
+  });
+  const handleLightboxTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const d = getTouchDistance(e.touches[0], e.touches[1]);
+      const c = getTouchCenter(e.touches[0], e.touches[1]);
+      lightboxTouchStart.current = { distance: d, centerX: c.x, centerY: c.y, scale: lightboxScale, posX: lightboxPos.x, posY: lightboxPos.y };
+      lightboxSingleTouch.current = null;
+    } else if (e.touches.length === 1) {
+      lightboxSingleTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, posX: lightboxPos.x, posY: lightboxPos.y };
+      lightboxTouchStart.current = null;
+    }
+  };
+  const handleLightboxTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && lightboxTouchStart.current) {
+      e.preventDefault();
+      const d = getTouchDistance(e.touches[0], e.touches[1]);
+      const c = getTouchCenter(e.touches[0], e.touches[1]);
+      const start = lightboxTouchStart.current;
+      const scaleFactor = d / start.distance;
+      const newScale = Math.min(LIGHTBOX_MAX_SCALE, Math.max(LIGHTBOX_MIN_SCALE, start.scale * scaleFactor));
+      const newPosX = start.posX + (c.x - start.centerX);
+      const newPosY = start.posY + (c.y - start.centerY);
+      setLightboxScale(newScale);
+      setLightboxPos({ x: newPosX, y: newPosY });
+      lightboxTouchStart.current = { distance: d, centerX: c.x, centerY: c.y, scale: newScale, posX: newPosX, posY: newPosY };
+    } else if (e.touches.length === 1 && lightboxSingleTouch.current) {
+      const start = lightboxSingleTouch.current;
+      setLightboxPos({
+        x: start.posX + (e.touches[0].clientX - start.x),
+        y: start.posY + (e.touches[0].clientY - start.y),
+      });
+    }
+  };
+  const handleLightboxTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) lightboxTouchStart.current = null;
+    if (e.touches.length < 1) lightboxSingleTouch.current = null;
+  };
+
+  if (isLoading || !product) {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="min-h-screen bg-background"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+          <div className="flex gap-2 mb-6">
+            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+          <div className="grid md:grid-cols-[minmax(0,400px)_minmax(320px,420px)] gap-8 md:gap-10 items-start">
+            <Skeleton className="aspect-[3/4] max-w-[280px] sm:max-w-[340px] md:max-w-[400px] rounded-xl mx-auto md:mx-0 w-full" />
+            <div className="space-y-6">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-8 w-3/4" />
+              <Skeleton className="h-6 w-1/3" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  const images = product.images?.length ? product.images : ['/placeholder-product.webp'];
+  const videos = product.videos ?? [];
+  const allMedia = [...images, ...videos];
+  const sizes = product.sizes ?? [];
+  const relatedProducts = related?.items?.filter((p) => p.id !== product.id).slice(0, 4) ?? [];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.35 }}
+      className="min-h-screen bg-background text-foreground"
+    >
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 sm:pt-8 pb-28 sm:pb-10">
+        {/* Breadcrumbs */}
+        <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-4 sm:mb-8 overflow-x-auto">
+          <Link to="/" className="hover:text-foreground transition-colors shrink-0">Главная</Link>
+          <span>/</span>
+          <Link to="/catalog" className="hover:text-foreground transition-colors shrink-0">Каталог</Link>
+          <span>/</span>
+          <Link
+            to={`/brand/${product.brand?.slug}`}
+            className="hover:text-foreground transition-colors shrink-0"
+          >
+            {product.brand?.name}
+          </Link>
+          <span>/</span>
+          <span className="text-muted-foreground truncate">{product.name}</span>
+        </nav>
+
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(280px,360px)_1fr] md:grid-rows-[auto_auto] lg:grid-cols-[minmax(0,400px)_1fr_minmax(280px,320px)] lg:grid-rows-1 gap-6 md:gap-8 items-start">
+          {/* Gallery — везде одинаково: слева вертикальные превью, справа основное фото; на мобильной блок по центру */}
+          <div ref={galleryRef} className="flex flex-row gap-2 sm:gap-3 items-start justify-center md:justify-start w-full md:col-start-1 md:row-start-1 md:row-span-2 lg:col-auto lg:row-auto">
+            {/* Вертикальные превью — одна и та же полоска на всех экранах */}
+            {allMedia.length > 1 && (
+              <div className="flex flex-col gap-2 max-h-[280px] sm:max-h-[380px] md:max-h-[500px] overflow-y-auto scrollbar-thin pr-1 md:pr-2 py-1 shrink-0">
+                {allMedia.map((media, i) => {
+                  const isVideo = i >= images.length;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setSelectedImage(i)}
+                      className={cn(
+                        'shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 relative bg-muted',
+                        selectedImage === i
+                          ? 'border-primary opacity-100 ring-2 ring-primary/30'
+                          : 'border-transparent opacity-60 hover:opacity-90 hover:border-border'
+                      )}
+                    >
+                      {isVideo ? (
+                        <>
+                          <video src={media} className="absolute inset-0 w-full h-full object-cover" muted />
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-white drop-shadow">
+                              <path d="M8 5v14l11-7z"/>
+                            </svg>
+                          </div>
+                        </>
+                      ) : (
+                        <img src={media} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Основное изображение — одинаковые пропорции и поведение на всех экранах */}
+            <div className="flex flex-col items-center md:items-start w-full min-w-0 max-w-[280px] sm:max-w-[340px] md:max-w-[360px] lg:max-w-[400px]">
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-muted group shrink-0 cursor-zoom-in text-left"
+              >
+                <AnimatePresence mode="wait">
+                  {selectedImage < images.length ? (
+                    <motion.img
+                      key={selectedImage}
+                      src={allMedia[selectedImage]}
+                      alt={product.name}
+                      initial={{ opacity: 0, scale: 1.02 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.25 }}
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <motion.video
+                      key={selectedImage}
+                      src={allMedia[selectedImage]}
+                      initial={{ opacity: 0, scale: 1.02 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.25 }}
+                      className="w-full h-full object-contain"
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  )}
+                </AnimatePresence>
+
+                {/* Image counter */}
+                {allMedia.length > 1 && (
+                  <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 bg-background/60 backdrop-blur-sm text-foreground text-xs px-2.5 py-1 rounded-full">
+                    {selectedImage + 1}/{allMedia.length}
+                  </div>
+                )}
+
+                {/* Desktop arrow navigation */}
+                {allMedia.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setSelectedImage((i) => (i > 0 ? i - 1 : allMedia.length - 1)); }}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/40 backdrop-blur-sm text-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-background/60 hidden sm:flex"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6"/></svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setSelectedImage((i) => (i < allMedia.length - 1 ? i + 1 : 0)); }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-background/40 backdrop-blur-sm text-foreground flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-background/60 hidden sm:flex"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6"/></svg>
+                    </button>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Product info — на планшете справа сверху, на десктопе центральная колонка */}
+          <div ref={infoRef} className="md:col-start-2 md:row-start-1 lg:col-auto lg:row-auto space-y-0 min-w-0">
+            {/* Brand */}
+            <Link
+              to={`/brand/${product.brand?.slug}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 uppercase tracking-widest transition-colors"
+            >
+              {product.brand?.logo && (
+                <img src={product.brand.logo} alt="" className="w-4 h-4 rounded-full object-cover" />
+              )}
+              {product.brand?.name}
+            </Link>
+
+            {/* Name */}
+            <h1 className="text-2xl sm:text-3xl font-bold mt-2 leading-tight">{product.name}</h1>
+
+            {/* Category / Tags */}
+            {product.category && (
+              <p className="text-xs text-muted-foreground mt-1.5 uppercase tracking-wide">
+                {product.category}
+              </p>
+            )}
+
+            {/* Цена — ниже категории */}
+            <div className="flex items-baseline gap-3 mt-4">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight">
+                {formatPrice(product.price)}
+              </span>
+              {product.comparePrice && product.comparePrice > product.price && (
+                <>
+                  <span className="text-base text-muted-foreground line-through">
+                    {formatPrice(product.comparePrice)}
+                  </span>
+                  <DiscountPercent price={product.price} compare={product.comparePrice} />
+                </>
+              )}
+            </div>
+
+            {/* Color Variants */}
+            {product.variants && product.variants.length > 0 && (
+              <div className="mt-4">
+                <p className="text-sm font-medium mb-2">Цвет: {product.colorName}</p>
+                <div className="flex flex-wrap gap-2">
+                  {/* Текущий товар */}
+                  <div className="relative">
+                    <div 
+                      className="w-10 h-10 rounded-lg border-2 border-primary ring-2 ring-primary/30"
+                      style={{ 
+                        background: product.color,
+                        border: product.color === '#FFFFFF' || product.color === '#F5F5F5' ? '2px solid #e5e5e5' : undefined
+                      }}
+                      title={product.colorName}
+                    />
+                  </div>
+                  
+                  {/* Варианты */}
+                  {product.variants.map((variant) => (
+                    <Link
+                      key={variant.id}
+                      to={`/product/${brandSlug}/${variant.slug}${size ? `?size=${size}` : ''}`}
+                      className="relative group"
+                    >
+                      <div 
+                        className="w-10 h-10 rounded-lg border-2 border-border hover:border-primary/50 transition-all"
+                        style={{ 
+                          background: variant.color || '#ccc',
+                          border: variant.color === '#FFFFFF' || variant.color === '#F5F5F5' ? '2px solid #e5e5e5' : undefined
+                        }}
+                        title={variant.colorName}
+                      />
+                      {variant.stock < 1 && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-lg">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                          </svg>
+                        </div>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Размер — под цветом */}
+            {sizes.length > 0 && (
+              <div ref={sizeRef} className="mt-4 relative">
+                <AnimatePresence>
+                  {hintVisible && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute -top-12 left-0 right-0 bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium text-center shadow-lg z-10"
+                    >
+                      👇 Выберите размер
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                {hintVisible && (
+                  <motion.div
+                    className="absolute -inset-2 rounded-xl pointer-events-none z-0"
+                    style={{ border: '2px solid #3b82f6' }}
+                    animate={{ opacity: [0.5, 1, 0.5], scale: [1, 1.02, 1] }}
+                    transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                  />
+                )}
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-sm font-medium">Размер</span>
+                  <button
+                    type="button"
+                    onClick={() => setSizeChartOpen(true)}
+                    className="text-xs text-muted-foreground hover:text-primary underline underline-offset-2"
+                  >
+                    Таблица размеров
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {sizes.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        const newSize = size === s ? null : s;
+                        setSize(newSize);
+                        setSearchParams((prev) => {
+                          const p = new URLSearchParams(prev);
+                          if (newSize) p.set('size', newSize);
+                          else p.delete('size');
+                          return p;
+                        }, { replace: true });
+                      }}
+                      className={cn(
+                        'min-w-[3rem] h-11 px-4 rounded-xl text-sm font-medium transition-all duration-200 border',
+                        size === s
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-border text-foreground hover:border-primary/40 bg-muted'
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right sidebar — умная кнопка: светло-серая; после клика — «В корзине» и − 1 + */}
+          <div className="hidden md:block md:col-start-2 md:row-start-2 md:sticky md:top-24 lg:col-auto lg:row-auto">
+            <div
+              className={cn(
+                'flex items-stretch rounded-xl overflow-hidden border transition-all duration-200',
+                canAdd
+                  ? 'bg-muted/30 border-border/70 hover:bg-muted/50 hover:border-border'
+                  : 'bg-muted/20 border-border/60'
+              )}
+            >
+              <button
+                type="button"
+                onClick={inCart ? () => navigate('/cart') : handleAddToCart}
+                disabled={!inCart && !canAdd}
+                className={cn(
+                  'flex-1 h-11 flex items-center justify-center gap-2 font-semibold text-sm min-w-0 px-4 transition-all disabled:pointer-events-none',
+                  canAdd || inCart ? 'text-foreground/90 hover:bg-black/[0.04]' : 'text-muted-foreground'
+                )}
+              >
+                {inCart ? (
+                  <motion.span initial={{ scale: 0.8 }} animate={{ scale: 1 }} className="flex items-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5"/></svg>
+                    В корзине{cartQty > 1 ? ` · ${cartQty} шт` : ''}
+                  </motion.span>
+                ) : product.stock < 1 ? (
+                  'Нет в наличии'
+                ) : (
+                  'В корзину'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Описание — отдельная секция под блоком товара */}
+        {product.description && (
+          <section className="mt-8 md:mt-10 pt-6 md:pt-8 border-t border-border">
+            <h2 className="text-lg font-semibold mb-3">Описание</h2>
+            <p className="text-muted-foreground leading-relaxed max-w-3xl">
+              {product.description}
+            </p>
+          </section>
+        )}
+
+        {/* От бренда — под описанием */}
+        {product.brandDescription && (
+          <section className="mt-6 md:mt-8">
+            <h2 className="text-lg font-semibold mb-3">От бренда</h2>
+            <div className="p-4 rounded-xl bg-muted/50 border border-border max-w-3xl">
+              <p className="text-muted-foreground leading-relaxed whitespace-pre-line">
+                {product.brandDescription}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* Related products */}
+        {relatedProducts.length > 0 && (
+          <section className="mt-16 sm:mt-24">
+            <div className="flex items-center justify-between mb-6 sm:mb-8">
+              <h2 className="text-xl sm:text-2xl font-bold">Ещё от {product.brand?.name}</h2>
+              <Link
+                to={`/brand/${product.brand?.slug}`}
+                className="text-sm text-primary hover:underline shrink-0"
+              >
+                Все товары
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
+              {relatedProducts.map((p) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+
+      {/* Просмотр фото/видео: зум колёсиком мыши, перетаскивание, жесты тачпада и тач-экрана */}
+      <AnimatePresence>
+        {lightboxOpen && product && (
+          <motion.div
+            ref={lightboxContainerRef}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-4 overflow-hidden"
+            onClick={(e) => { if (e.target === e.currentTarget) setLightboxOpen(false); }}
+            style={{ touchAction: 'none' }}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+              aria-label="Закрыть"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+
+            {allMedia.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setSelectedImage((i) => (i > 0 ? i - 1 : allMedia.length - 1)); }}
+                  className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  aria-label="Назад"
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setSelectedImage((i) => (i < allMedia.length - 1 ? i + 1 : 0)); }}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  aria-label="Вперёд"
+                >
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
+              </>
+            )}
+
+            <div
+              className="flex items-center justify-center flex-1 min-w-0 min-h-0 overflow-hidden select-none"
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={handleLightboxMouseDown}
+              onTouchStart={handleLightboxTouchStart}
+              onTouchMove={handleLightboxTouchMove}
+              onTouchEnd={handleLightboxTouchEnd}
+              style={{
+                cursor: lightboxScale > 1 ? (lightboxPanning ? 'grabbing' : 'grab') : 'zoom-in',
+              }}
+            >
+              <div
+                className="flex items-center justify-center origin-center transition-transform duration-75"
+                style={{
+                  transform: `translate(${lightboxPos.x}px, ${lightboxPos.y}px) scale(${lightboxScale})`,
+                }}
+              >
+                {selectedImage < images.length ? (
+                  <motion.img
+                    key={selectedImage}
+                    src={allMedia[selectedImage]}
+                    alt={product.name}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="max-w-[90vw] max-h-[90vh] w-auto h-auto object-contain pointer-events-none"
+                    draggable={false}
+                  />
+                ) : (
+                  <motion.video
+                    key={selectedImage}
+                    src={allMedia[selectedImage]}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="max-w-[90vw] max-h-[90vh] w-auto h-auto object-contain pointer-events-none"
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    controls
+                  />
+                )}
+              </div>
+            </div>
+
+            {allMedia.length > 1 && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/80 text-sm pointer-events-none">
+                {selectedImage + 1} / {allMedia.length}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Модальное окно: таблица размеров (картинка) */}
+      <AnimatePresence>
+        {sizeChartOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
+            onClick={() => setSizeChartOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setSizeChartOpen(false)}
+              className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+              aria-label="Закрыть"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+            <div className="relative max-w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+              <img
+                src={(product as { sizeChartImage?: string }).sizeChartImage ?? '/size-chart.png'}
+                alt="Таблица размеров"
+                className="max-w-full h-auto object-contain rounded-lg"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/placeholder-product.webp';
+                  (e.target as HTMLImageElement).alt = 'Таблица размеров (загрузите изображение /size-chart.png или добавьте sizeChartImage в товар)';
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile sticky bottom bar */}
+      <div className="fixed bottom-0 left-0 right-0 sm:hidden z-50">
+        <div className="bg-background/90 backdrop-blur-xl border-t border-border px-4 py-3 safe-area-bottom">
+          <div className="flex items-center gap-3">
+            {!inCart && (
+              <div className="flex items-center bg-muted border border-border rounded-xl shrink-0">
+                <button
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="w-9 h-10 flex items-center justify-center text-base"
+                >
+                  −
+                </button>
+                <span className="w-8 text-center text-sm font-medium">{quantity}</span>
+                <button
+                  onClick={() => setQuantity((q) => Math.min(product?.stock ?? 1, q + 1))}
+                  className="w-9 h-10 flex items-center justify-center text-base"
+                >
+                  +
+                </button>
+              </div>
+            )}
+            <Button
+              className={cn(
+                'flex-1 h-11 rounded-xl font-bold text-sm transition-all duration-300',
+                inCart
+                  ? 'bg-green-500 text-white hover:bg-green-500'
+                  : 'bg-primary text-primary-foreground hover:bg-primary/90'
+              )}
+              onClick={inCart ? () => navigate('/cart') : handleAddToCart}
+              disabled={!inCart && !canAdd}
+            >
+              {inCart ? (
+                <span className="flex items-center gap-1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6L9 17l-5-5"/></svg>
+                  {cartQty > 1 ? `В корзине · ${cartQty} шт` : 'В корзину'}
+                </span>
+              ) : product?.stock && product.stock < 1 ? (
+                'Нет в наличии'
+              ) : (
+                <span className="flex items-center gap-2">
+                  В корзину · {formatPrice((product?.price ?? 0) * quantity)}
+                </span>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

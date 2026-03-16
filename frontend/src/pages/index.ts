@@ -1,0 +1,13 @@
+export { HomePage } from './HomePage';
+export { CatalogPage } from './CatalogPage';
+export { ProductPage } from './ProductPage';
+export { BrandsPage } from './BrandsPage';
+export { BrandPage } from './BrandPage';
+export { CartPage } from './CartPage';
+export { CheckoutPage } from './CheckoutPage';
+export { LoginPage } from './LoginPage';
+export { RegisterPage } from './RegisterPage';
+export { ProfilePage } from './ProfilePage';
+export { DashboardPage } from './DashboardPage';
+export { AdminPage } from './AdminPage';
+export { NotFoundPage } from './NotFoundPage';
