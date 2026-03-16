@@ -130,12 +130,12 @@ export function SectionEditor({ section, onUpdate }: SectionEditorProps) {
             <div className="flex gap-2 items-center">
               <input
                 type="color"
-                value={(section.props.bgColor as string) ?? '#e5ff1b'}
+                value={(section.props.bgColor as string) ?? '#FFFFFF'}
                 onChange={(e) => handleChange('bgColor', e.target.value)}
                 className="h-8 w-8 rounded cursor-pointer"
               />
               <Input
-                value={(section.props.bgColor as string) ?? '#e5ff1b'}
+                value={(section.props.bgColor as string) ?? '#FFFFFF'}
                 onChange={(e) => handleChange('bgColor', e.target.value)}
                 className="flex-1"
               />

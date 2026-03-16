@@ -72,7 +72,7 @@ const SECTION_TEMPLATES: { type: string; label: string; icon: string; defaultPro
       text: 'Уже в продаже',
       buttonText: 'Смотреть',
       buttonLink: '/catalog',
-      bgColor: '#e5ff1b',
+      bgColor: '#FFFFFF',
       textColor: '#000000',
     },
   },

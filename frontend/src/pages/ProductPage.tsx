@@ -458,7 +458,7 @@ export function ProductPage() {
             </Link>
 
             {/* Name */}
-            <h1 className="text-2xl sm:text-3xl font-bold mt-2 leading-tight">{product.name}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold mt-2 leading-tight font-[family-name:var(--font-display)]">{product.name}</h1>
 
             {/* Category / Tags */}
             {product.category && (
@@ -469,7 +469,7 @@ export function ProductPage() {
 
             {/* Цена — ниже категории */}
             <div className="flex items-baseline gap-3 mt-4">
-              <span className="text-3xl sm:text-4xl font-black tracking-tight">
+              <span className="text-3xl sm:text-4xl font-black tracking-tight font-[family-name:var(--font-display)]">
                 {formatPrice(product.price)}
               </span>
               {product.comparePrice && product.comparePrice > product.price && (
@@ -650,7 +650,7 @@ export function ProductPage() {
         {relatedProducts.length > 0 && (
           <section className="mt-16 sm:mt-24">
             <div className="flex items-center justify-between mb-6 sm:mb-8">
-              <h2 className="text-xl sm:text-2xl font-bold">Ещё от {product.brand?.name}</h2>
+              <h2 className="text-xl sm:text-2xl font-bold font-[family-name:var(--font-display)]">Ещё от {product.brand?.name}</h2>
               <Link
                 to={`/brand/${product.brand?.slug}`}
                 className="text-sm text-primary hover:underline shrink-0"

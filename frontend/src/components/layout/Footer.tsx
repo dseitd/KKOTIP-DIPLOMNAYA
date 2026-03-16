@@ -2,11 +2,12 @@ import { Link } from 'react-router';
 
 export function Footer() {
   return (
-    <footer className="border-t border-border/50 bg-background mt-auto">
+    <footer className="bg-background mt-auto">
+      <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
       <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 lg:px-8">
         <div className="grid grid-cols-3 gap-4 sm:gap-8 md:grid-cols-4">
           <div className="col-span-3 md:col-span-1 mb-2 md:mb-0">
-            <span className="text-lg font-black tracking-tighter text-primary">MERCHWORK</span>
+            <span className="text-lg font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">MERCHWORK</span>
             <p className="mt-1.5 sm:mt-3 text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-xs">
               Маркетплейс мерча и малотиражной одежды от независимых брендов и артистов.
             </p>

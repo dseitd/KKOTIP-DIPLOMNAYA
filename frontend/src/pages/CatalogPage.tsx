@@ -82,7 +82,7 @@ export function CatalogPage() {
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-10">
         <div className="flex items-center justify-between mb-4 sm:mb-8">
-          <h1 className="text-xl sm:text-3xl font-bold">Каталог</h1>
+          <h1 className="text-xl sm:text-3xl font-bold font-[family-name:var(--font-display)]">Каталог</h1>
           <div className="flex items-center gap-2">
             {/* View mode toggle - только для десктопа */}
             <div className="hidden sm:flex items-center gap-1 border border-border rounded-lg p-1">
@@ -128,7 +128,7 @@ export function CatalogPage() {
                 className={cn(
                   'min-h-[44px] px-4 py-2.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors shrink-0 touch-manipulation',
                   category === c.value
-                    ? 'bg-[#e4ff1a] text-black'
+                    ? 'bg-primary text-primary-foreground'
                     : 'bg-muted hover:bg-muted/80 active:bg-muted'
                 )}
               >

@@ -144,7 +144,7 @@ function TextBlockSection({ props }: { props: Record<string, unknown> }) {
 }
 
 function BannerSection({ props }: { props: Record<string, unknown> }) {
-  const bgColor = (props.bgColor as string) ?? '#e5ff1b';
+  const bgColor = (props.bgColor as string) ?? '#FFFFFF';
   const textColor = (props.textColor as string) ?? '#000000';
 
   return (

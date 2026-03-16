@@ -39,7 +39,7 @@ export function BrandsPage() {
       className="min-h-screen bg-background text-foreground"
     >
       <div className="max-w-6xl mx-auto px-6 py-10">
-        <h1 className="text-3xl font-bold mb-10">Бренды</h1>
+        <h1 className="text-3xl font-bold mb-10 font-[family-name:var(--font-display)]">Бренды</h1>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {brands?.map((brand, i) => (
             <motion.div
@@ -58,7 +58,7 @@ export function BrandsPage() {
                         className="max-h-24 max-w-full object-contain"
                       />
                     ) : (
-                      <span className="text-4xl font-bold text-[#e4ff1a]">
+                      <span className="text-4xl font-bold text-foreground">
                         {brand.name[0]}
                       </span>
                     )}
@@ -67,7 +67,7 @@ export function BrandsPage() {
                     <CardTitle className="text-lg flex items-center gap-2">
                       {brand.name}
                       {brand.isVerified && (
-                        <span className="text-xs text-[#e4ff1a]">✓</span>
+                        <span className="text-xs text-foreground">✓</span>
                       )}
                     </CardTitle>
                   </CardHeader>

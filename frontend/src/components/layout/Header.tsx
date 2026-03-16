@@ -77,7 +77,7 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl',
+        'sticky top-0 z-50 w-full border-b border-border/30 bg-background/80 backdrop-blur-2xl',
         isHomeHeroMobile && 'max-md:h-0 max-md:min-h-0 max-md:overflow-hidden max-md:border-0 max-md:invisible'
       )}
     >
@@ -98,7 +98,7 @@ export function Header() {
                 className="flex justify-center items-center shrink-0"
               >
                 <Link to="/">
-                  <span className="text-sm font-black tracking-tighter text-primary">
+                  <span className="text-sm font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
                     MERCHWORK
                   </span>
                 </Link>
@@ -153,7 +153,7 @@ export function Header() {
             </button>
 
             <Link to="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
-              <span className="text-xl font-black tracking-tighter text-primary">
+              <span className="text-xl font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
                 MERCHWORK
               </span>
             </Link>

@@ -34,7 +34,7 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
         className="group relative"
       >
         <Link to={`/product/${brandSlug}/${product.slug}`}>
-          <div className="relative aspect-[4/5] overflow-hidden rounded-lg sm:rounded-xl bg-muted">
+          <div className="relative aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-muted">
             <img
               src={product.images[0] ?? '/placeholder-product.webp'}
               alt={product.name}
@@ -62,7 +62,7 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
           </div>
 
           <div className="mt-2 sm:mt-3 space-y-0.5 sm:space-y-1">
-            <p className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider truncate">
+            <p className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider truncate font-[family-name:var(--font-display)]">
               {product.brand?.name}
             </p>
             <h3 className="text-xs sm:text-sm font-medium text-foreground line-clamp-1 group-hover:text-primary transition-colors">
@@ -89,7 +89,7 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="group relative bg-card border border-border rounded-xl overflow-hidden hover:border-primary/50 transition-all duration-300"
+      className="group relative bg-card border border-border rounded-2xl overflow-hidden hover:border-primary/50 transition-all duration-300"
     >
       <div className="flex gap-4 p-4">
         {/* Изображение товара */}

@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTheme } from '@/contexts/theme.context';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import type { PageSection, Product, Brand } from '@/types';
 
@@ -22,7 +21,6 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
   const description = (props.description as string) ?? '';
   const ctaText = (props.ctaText as string) ?? 'Каталог';
   const ctaLink = (props.ctaLink as string) ?? '/catalog';
-  const { theme } = useTheme();
   const { setHeroInView } = useHeroInView();
   const sectionRef = useRef<HTMLElement>(null);
   const isInView = useInView(sectionRef, { amount: 0.2 });
@@ -42,19 +40,17 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
     >
       {/* Градиентный фон */}
       <div className="absolute inset-0 bg-gradient-to-br from-background via-muted to-background" />
-      {/* Радиальный градиент - только для темной темы */}
-      {theme === 'dark' && (
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(229,255,27,0.15),transparent)]" />
-      )}
+      {/* Радиальный градиент */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-20%,rgba(255,255,255,0.06),transparent)]" />
       {/* Сетка */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-20" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-[0.07]" />
 
       <div className="relative z-10 text-center px-4 sm:px-6 max-w-4xl mx-auto">
         <motion.h1
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.5 }}
-          className="text-4xl sm:text-6xl md:text-8xl font-black tracking-tighter text-foreground uppercase"
+          className="text-4xl sm:text-6xl md:text-8xl font-extrabold tracking-tighter text-foreground uppercase font-[family-name:var(--font-display)]"
         >
           {title}
         </motion.h1>
@@ -64,13 +60,7 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
           transition={{ delay: 0.35, duration: 0.5 }}
           className="mt-3 sm:mt-4 inline-block"
         >
-          <p 
-            className={`text-sm sm:text-xl md:text-2xl font-bold tracking-widest uppercase ${
-              theme === 'light' 
-                ? 'px-1 py-0 bg-[#333333] text-white' 
-                : 'text-[#e5ff1b]'
-            }`}
-          >
+          <p className="text-sm sm:text-xl md:text-2xl font-bold tracking-widest uppercase text-foreground">
             {subtitle}
           </p>
         </motion.div>
@@ -90,7 +80,7 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
           transition={{ delay: 0.6, duration: 0.5 }}
           className="mt-6 sm:mt-10"
         >
-          <Button asChild size="lg" className="sm:h-14 sm:px-10 sm:text-lg bg-primary text-primary-foreground hover:bg-primary/90 font-bold">
+          <Button asChild size="lg" className="sm:h-14 sm:px-10 sm:text-lg font-bold">
             <Link to={ctaLink}>{ctaText}</Link>
           </Button>
         </motion.div>
@@ -133,7 +123,7 @@ function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) 
   if (!products || products.length === 0) {
     return (
       <section className="py-10 sm:py-16 px-3 sm:px-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
           {title}
         </h2>
         <div className="max-w-6xl mx-auto text-center py-12">
@@ -151,7 +141,7 @@ function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) 
       transition={{ duration: 0.5 }}
       className="py-10 sm:py-16 px-3 sm:px-6"
     >
-      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto">
+      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
         {title}
       </h2>
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 max-w-6xl mx-auto">
@@ -205,7 +195,7 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
   if (!brands || brands.length === 0) {
     return (
       <section className="py-10 sm:py-16 px-3 sm:px-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
           {title}
         </h2>
         <div className="max-w-6xl mx-auto text-center py-12">
@@ -223,7 +213,7 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
       transition={{ duration: 0.5 }}
       className="py-10 sm:py-16 px-3 sm:px-6"
     >
-      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto">
+      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
         {title}
       </h2>
       <div className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 scrollbar-thin max-w-6xl mx-auto">
