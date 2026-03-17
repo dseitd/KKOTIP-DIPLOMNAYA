@@ -16,6 +16,7 @@ const CATEGORIES = [
   { value: 'hoodies', label: 'Худи' },
   { value: 'tshirts', label: 'Футболки' },
   { value: 'pants', label: 'Штаны' },
+  { value: 'outerwear', label: 'Верхняя одежда' },
   { value: 'accessories', label: 'Аксессуары' },
 ];
 
