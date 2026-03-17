@@ -330,6 +330,7 @@ export function CheckoutPage() {
                         state: addr.state,
                         zip: addr.zip,
                         country: addr.country,
+                        street: addr.street ?? f.street,
                       }))
                     }
                     className="mb-2"

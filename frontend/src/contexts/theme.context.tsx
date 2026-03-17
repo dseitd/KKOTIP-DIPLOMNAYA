@@ -24,7 +24,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Update browser theme-color
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', theme === 'dark' ? '#09090B' : '#FFFFFF');
+      metaThemeColor.setAttribute('content', theme === 'dark' ? '#141414' : '#F5F5F4');
     }
   }, [theme]);
 

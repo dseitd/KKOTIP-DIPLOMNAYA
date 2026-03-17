@@ -14,9 +14,18 @@ export default defineConfig({
     },
   },
   server: {
+    host: true,
     port: 5173,
+    strictPort: true,
+    // Allow public tunnel hosts (Tunnelmole) + local dev
+    allowedHosts: ['.tunnelmole.net', 'localhost', '127.0.0.1'],
     hmr: {
       overlay: true,
+      clientPort: 5173,
+    },
+    watch: {
+      usePolling: true,
+      interval: 200,
     },
     proxy: {
       '/api': {

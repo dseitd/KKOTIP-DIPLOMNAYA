@@ -82,7 +82,9 @@ export class PagesService {
 
   private static readonly DEFAULT_HOME_SECTIONS = [
     { id: 'hero-1', type: 'hero', props: { title: 'MERCHWORK', subtitle: 'Весь мерч в одном месте', description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей', ctaText: 'Каталог', ctaLink: '/catalog' } },
+    { id: 'marquee-1', type: 'marquee', props: {} },
     { id: 'featured-1', type: 'featuredProducts', props: { title: 'Горячие новинки', limit: 6 } },
+    { id: 'stats-1', type: 'stats', props: {} },
     { id: 'brands-1', type: 'brandsShowcase', props: { title: 'Бренды на MERCHWORK' } },
   ];
 

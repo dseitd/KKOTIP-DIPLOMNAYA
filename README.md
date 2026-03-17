@@ -44,12 +44,28 @@ npm run dev
 - API: http://localhost:3000/api/v1
 - API Docs (Swagger): http://localhost:3000/api/docs
 
+### Быстрый старт (одна команда, изменения без перезагрузки)
+
+Из корня проекта после `npm install` в backend и frontend:
+
+```bash
+npm run dev
+```
+
+Запустятся и backend, и frontend. Изменения в коде применяются сразу:
+- **Frontend:** Vite HMR — правки в React/CSS подхватываются в браузере без перезагрузки страницы.
+- **Backend:** Nest в режиме `--watch` — при сохранении файлов сервер перезапускается сам.
+Перезагружать компьютер или вручную перезапускать процессы не нужно.
+
 ### Test Accounts
 
 | Role | Email | Password |
 |------|-------|----------|
 | Admin | admin@merchwork.ru | Admin@2026!Secure |
-| Brand Owner | brand@merchwork.ru | Brand@2026!Secure |
+| Brand Owner (KUOK) | brand@merchwork.ru | Brand@2026!Secure |
+| Brand Owner (ZRD) | zrd@merchwork.ru | Brand@2026!Secure |
+| Brand Owner (Casher) | casher@merchwork.ru | Brand@2026!Secure |
+| Brand Owner (Torch) | torch@merchwork.ru | Brand@2026!Secure |
 | Customer | user@merchwork.ru | User@2026!Secure |
 
 ## Running Tests

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/auth.store';
+import { MobileBackBar } from '@/components/layout/MobileBackBar';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -33,8 +34,10 @@ export function LoginPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.4 }}
-      className="min-h-screen bg-background text-foreground flex items-center justify-center px-6"
+      className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
     >
+      <MobileBackBar fallbackTo="/" />
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -42,11 +45,11 @@ export function LoginPage() {
         className="w-full max-w-md"
       >
         <h1 className="text-3xl font-bold text-center mb-2">Вход</h1>
-        <p className="text-muted-foreground text-center mb-10">
+        <p className="text-muted-foreground text-center mb-6 sm:mb-10">
           Войдите в аккаунт MERCHWORK
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           <div>
             <label className="text-sm font-medium mb-2 block">Почта</label>
             <Input
@@ -89,6 +92,11 @@ export function LoginPage() {
           </Link>
         </p>
       </motion.div>
+      </div>
+      <div
+        className="md:hidden"
+        style={{ height: 'calc(56px + max(env(safe-area-inset-bottom), 8px))' }}
+      />
     </motion.div>
   );
 }

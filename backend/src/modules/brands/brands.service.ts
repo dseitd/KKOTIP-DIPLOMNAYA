@@ -5,25 +5,34 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateBrandDto, UpdateBrandDto } from './dto/brands.dto';
+import { BrandQueryDto, CreateBrandDto, UpdateBrandDto } from './dto/brands.dto';
 
 @Injectable()
 export class BrandsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll() {
+  async findAll(query?: BrandQueryDto) {
+    const limit = query?.limit ?? 50;
+    const search = query?.search?.trim();
     return this.prisma.brand.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        ...(search
+          ? {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            }
+          : {}),
+      },
       include: {
         _count: {
-          select: { 
-            products: {
-              where: { isActive: true }
-            }
-          },
+          select: { products: true },
         },
       },
       orderBy: { name: 'asc' },
+      take: limit,
     });
   }
 
@@ -133,11 +142,7 @@ export class BrandsService {
       where: { ownerId },
       include: {
         _count: {
-          select: { 
-            products: {
-              where: { isActive: true }
-            }
-          },
+          select: { products: true },
         },
       },
     });

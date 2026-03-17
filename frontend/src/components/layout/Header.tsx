@@ -1,17 +1,14 @@
 import { Link, useNavigate, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, User, Search, Menu, X, LogOut, Sun, Moon, Loader2 } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { ShoppingBag, User, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCartStore } from '@/stores/cart.store';
 import { useTheme } from '@/contexts/theme.context';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { Product, PaginatedResponse } from '@/types';
+import { ProductSearch } from '@/components/search/ProductSearch';
 
 export function Header() {
   const { user, isAuthenticated, logout } = useAuthStore();
@@ -21,64 +18,19 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const mobileSearchRef = useRef<HTMLDivElement>(null);
-  const desktopSearchRef = useRef<HTMLDivElement>(null);
 
   /** На главной в герое на мобиле — верхнюю панель скрываем полностью */
   const isHomeHeroMobile = location.pathname === '/' && heroInView;
-
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300);
-    return () => clearTimeout(t);
-  }, [searchQuery]);
-
-  const { data: suggestionsData, isLoading: suggestionsLoading } = useQuery({
-    queryKey: ['search-suggestions', debouncedQuery],
-    queryFn: () => {
-      const params = new URLSearchParams({ search: debouncedQuery, limit: '6' });
-      return api.get<PaginatedResponse<Product>>(`/products?${params}`);
-    },
-    enabled: debouncedQuery.length >= 2,
-    staleTime: 60_000,
-  });
-
-  const suggestions = suggestionsData?.items ?? [];
-
-  useEffect(() => {
-    const onMouseDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        !mobileSearchRef.current?.contains(target) &&
-        !desktopSearchRef.current?.contains(target)
-      ) {
-        setSearchOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    return () => document.removeEventListener('mousedown', onMouseDown);
-  }, []);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSearchOpen(false);
-    if (searchQuery.trim()) {
-      navigate(`/catalog?search=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchQuery('');
-    } else {
-      navigate('/catalog');
-    }
-  };
-
-  const closeSuggestions = () => setSearchOpen(false);
+  /** На мобилке/планшете для этих страниц шапку скрываем (есть BottomNav) */
+  const hideOnMobileRoutes = new Set(['/cart', '/login', '/register']);
+  const hideHeaderMobile = hideOnMobileRoutes.has(location.pathname);
 
   return (
     <header
       className={cn(
         'sticky top-0 z-50 w-full border-b border-border/30 bg-background/80 backdrop-blur-2xl',
-        isHomeHeroMobile && 'max-md:h-0 max-md:min-h-0 max-md:overflow-hidden max-md:border-0 max-md:invisible'
+        (isHomeHeroMobile || hideHeaderMobile) &&
+          'max-md:h-0 max-md:min-h-0 max-md:overflow-hidden max-md:border-0 max-md:invisible'
       )}
     >
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
@@ -104,29 +56,9 @@ export function Header() {
                 </Link>
               </motion.div>
               <div className="flex items-center gap-2">
-                <form onSubmit={handleSearch} className="flex-1 min-w-0">
-                  <div ref={mobileSearchRef} className="relative w-full">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10" size={18} />
-                    <Input
-                      placeholder="Поиск..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onFocus={() => setSearchOpen(true)}
-                      className="pl-9 pr-3 bg-muted border-border h-9 rounded-full text-sm"
-                    />
-                    <SearchSuggestionsDropdown
-                      open={searchOpen}
-                      searchQuery={searchQuery}
-                      debouncedQuery={debouncedQuery}
-                      suggestions={suggestions}
-                      loading={suggestionsLoading}
-                      onClose={closeSuggestions}
-                      onSelectProduct={() => { setSearchQuery(''); closeSuggestions(); }}
-                      onSeeAll={() => { closeSuggestions(); }}
-                      compact
-                    />
-                  </div>
-                </form>
+                <div className="flex-1 min-w-0">
+                  <ProductSearch variant="mobile" />
+                </div>
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -165,28 +97,9 @@ export function Header() {
           </div>
 
           <div className="flex justify-center min-w-0 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full px-10 pointer-events-none [&>*]:pointer-events-auto">
-            <form onSubmit={handleSearch} className="w-full max-w-[320px] mx-auto">
-              <div ref={desktopSearchRef} className="relative w-full">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground z-10" size={18} />
-                <Input
-                  placeholder="Поиск..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setSearchOpen(true)}
-                  className="pl-10 pr-4 h-10 rounded-full text-sm bg-muted/80 border-border w-full"
-                />
-                <SearchSuggestionsDropdown
-                  open={searchOpen}
-                  searchQuery={searchQuery}
-                  debouncedQuery={debouncedQuery}
-                  suggestions={suggestions}
-                  loading={suggestionsLoading}
-                  onClose={closeSuggestions}
-                  onSelectProduct={() => { setSearchQuery(''); closeSuggestions(); }}
-                  onSeeAll={() => { closeSuggestions(); }}
-                />
-              </div>
-            </form>
+            <div className="w-full max-w-[320px] mx-auto">
+              <ProductSearch variant="desktop" />
+            </div>
           </div>
 
           <div className="flex-1 flex items-center justify-end gap-3 min-w-0">
@@ -259,116 +172,6 @@ export function Header() {
         )}
       </AnimatePresence>
     </header>
-  );
-}
-
-function SearchSuggestionsDropdown({
-  open,
-  searchQuery,
-  debouncedQuery,
-  suggestions,
-  loading,
-  onClose,
-  onSelectProduct,
-  onSeeAll,
-  compact = false,
-}: {
-  open: boolean;
-  searchQuery: string;
-  debouncedQuery: string;
-  suggestions: Product[];
-  loading: boolean;
-  onClose: () => void;
-  onSelectProduct: () => void;
-  onSeeAll: () => void;
-  compact?: boolean;
-}) {
-  const catalogSearchUrl = searchQuery.trim()
-    ? `/catalog?search=${encodeURIComponent(searchQuery.trim())}`
-    : '/catalog';
-
-  if (!open) return null;
-
-  return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.15 }}
-        className="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-border bg-background shadow-xl overflow-hidden"
-      >
-        <div className={cn('max-h-[70vh] overflow-y-auto', compact ? 'max-h-[60vh]' : '')}>
-          {searchQuery.length > 0 && searchQuery.length < 2 && (
-            <div className="px-3 py-4 text-sm text-muted-foreground text-center">
-              Введите минимум 2 символа
-            </div>
-          )}
-          {searchQuery.length >= 2 && loading && (
-            <div className="flex items-center justify-center gap-2 px-3 py-6 text-muted-foreground">
-              <Loader2 size={18} className="animate-spin" />
-              <span className="text-sm">Поиск...</span>
-            </div>
-          )}
-          {searchQuery.length >= 2 && !loading && suggestions.length > 0 && (
-            <ul className="py-1">
-              {suggestions.map((product) => {
-                const brandSlug = product.brand?.slug ?? 'brand';
-                const href = `/product/${brandSlug}/${product.slug}`;
-                const img = product.images?.[0];
-                return (
-                  <li key={product.id}>
-                    <Link
-                      to={href}
-                      onClick={onSelectProduct}
-                      className={cn(
-                        'flex items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted',
-                        compact ? 'py-2.5' : 'py-3'
-                      )}
-                    >
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                        {img ? (
-                          <img src={img} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="h-full w-full flex items-center justify-center text-muted-foreground text-xs" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className={cn('font-medium text-foreground truncate', compact ? 'text-xs' : 'text-sm')}>
-                          {product.name}
-                        </p>
-                        {product.brand?.name && (
-                          <p className="text-xs text-muted-foreground truncate">{product.brand.name}</p>
-                        )}
-                      </div>
-                      <span className={cn('shrink-0 font-medium text-primary', compact ? 'text-xs' : 'text-sm')}>
-                        {product.price.toLocaleString('ru-RU')} ₽
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {searchQuery.length >= 2 && !loading && debouncedQuery.length >= 2 && suggestions.length === 0 && (
-            <div className="px-3 py-4 text-sm text-muted-foreground text-center">
-              Ничего не найдено
-            </div>
-          )}
-          {(searchQuery.length >= 2 || suggestions.length > 0) && (
-            <div className="border-t border-border">
-              <Link
-                to={catalogSearchUrl}
-                onClick={onSeeAll}
-                className="block px-3 py-2.5 text-center text-sm font-medium text-primary hover:bg-muted transition-colors"
-              >
-                {searchQuery.trim() ? `Все результаты по запросу «${searchQuery.trim()}»` : 'Перейти в каталог'}
-              </Link>
-            </div>
-          )}
-        </div>
-      </motion.div>
-    </AnimatePresence>
   );
 }
 

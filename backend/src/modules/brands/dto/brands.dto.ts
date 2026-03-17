@@ -5,6 +5,9 @@ import {
   MinLength,
   MaxLength,
   Matches,
+  IsInt,
+  Min,
+  Max,
 } from 'class-validator';
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
@@ -73,4 +76,17 @@ export class UpdateBrandDto {
   @IsOptional()
   @IsObject()
   socialLinks?: Record<string, string>;
+}
+
+export class BrandQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
 }

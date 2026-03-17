@@ -7,14 +7,79 @@ import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
+import { ProductSearch } from '@/components/search/ProductSearch';
 import type { PageSection, Product, Brand } from '@/types';
 
 const DEFAULT_HOME_SECTIONS: PageSection[] = [
   { id: 'hero-1', type: 'hero', props: { title: 'MERCHWORK', subtitle: 'Весь мерч в одном месте', description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей', ctaText: 'Каталог', ctaLink: '/catalog' } },
-  { id: 'featured-1', type: 'featuredProducts', props: { title: 'Горячие новинки', limit: 6 } },
+  { id: 'marquee-1', type: 'marquee', props: {} },
+  { id: 'featured-1', type: 'featuredProducts', props: { title: 'Горячие новинки', limit: 8 } },
+  { id: 'stats-1', type: 'stats', props: {} },
   { id: 'brands-1', type: 'brandsShowcase', props: { title: 'Бренды на MERCHWORK' } },
 ];
 
+/* ─── Marquee / Бегущая строка ─── */
+function MarqueeSection() {
+  const items = ['NEW DROPS', 'LIMITED EDITIONS', 'EXCLUSIVE MERCH', 'STREETWEAR', 'INDEPENDENT BRANDS', 'MERCHWORK'];
+  const row = items.map((t, i) => (
+    <span key={i} className="flex items-center gap-6 sm:gap-10">
+      <span className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight uppercase font-[family-name:var(--font-display)] whitespace-nowrap">
+        {t}
+      </span>
+      <span className="text-muted-foreground/40 text-xl sm:text-3xl select-none">/</span>
+    </span>
+  ));
+
+  return (
+    <div className="relative overflow-hidden border-y border-border/30 bg-muted/30 py-4 sm:py-6">
+      <div className="flex animate-marquee gap-6 sm:gap-10">
+        {row}{row}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Stats section ─── */
+function StatsSection() {
+  const stats = [
+    { value: '4', label: 'Бренда' },
+    { value: '30+', label: 'Товаров' },
+    { value: '100%', label: 'Оригинал' },
+    { value: 'РФ', label: 'Доставка' },
+  ];
+
+  return (
+    <motion.section
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.6 }}
+      className="py-10 sm:py-16 px-3 sm:px-6"
+    >
+      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-8">
+        {stats.map((s, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: i * 0.1 }}
+            className="text-center p-4 sm:p-8 rounded-2xl border border-border/50 bg-card/50"
+          >
+            <div className="text-3xl sm:text-5xl font-extrabold text-foreground font-[family-name:var(--font-display)] tracking-tight">
+              {s.value}
+            </div>
+            <div className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-muted-foreground uppercase tracking-widest font-medium">
+              {s.label}
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </motion.section>
+  );
+}
+
+/* ─── Hero ─── */
 function HeroSection({ props }: { props: Record<string, unknown> }) {
   const title = (props.title as string) ?? 'MERCHWORK';
   const subtitle = (props.subtitle as string) ?? 'Весь мерч в одном месте';
@@ -36,8 +101,13 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.6 }}
-      className="relative min-h-[70vh] sm:min-h-[85vh] flex flex-col items-center justify-center overflow-hidden"
+      className="relative min-h-[78vh] sm:min-h-[92vh] flex flex-col items-center justify-center overflow-hidden"
     >
+      {/* Mobile/Tablet (md:hidden): search bar when header is hidden over hero */}
+      <div className="absolute top-0 left-0 right-0 z-20 px-4 pt-4 md:hidden">
+        <ProductSearch variant="hero" />
+      </div>
+
       {/* Градиентный фон */}
       <div className="absolute inset-0 bg-gradient-to-br from-background via-muted to-background" />
       {/* Радиальный градиент */}
@@ -45,7 +115,7 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
       {/* Сетка */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-[0.07]" />
 
-      <div className="relative z-10 text-center px-4 sm:px-6 max-w-4xl mx-auto">
+      <div className="relative z-10 text-center px-4 sm:px-6 max-w-4xl mx-auto pt-20 sm:pt-24 md:pt-0">
         <motion.h1
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
@@ -89,6 +159,7 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
   );
 }
 
+/* ─── Featured Products ─── */
 function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) {
   const title = (props.title as string) ?? 'Горячие новинки';
   const { data: products, isLoading, isError } = useQuery({
@@ -141,9 +212,17 @@ function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) 
       transition={{ duration: 0.5 }}
       className="py-10 sm:py-16 px-3 sm:px-6"
     >
-      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between max-w-6xl mx-auto mb-6 sm:mb-10">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground font-[family-name:var(--font-display)]">
+          {title}
+        </h2>
+        <Link
+          to="/catalog"
+          className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Смотреть все →
+        </Link>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6 max-w-6xl mx-auto">
         {products.map((product, i) => (
           <motion.div
@@ -161,6 +240,7 @@ function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) 
   );
 }
 
+/* ─── Brands Showcase ─── */
 function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
   const title = (props.title as string) ?? 'Бренды на MERCHWORK';
   const { data: brands, isLoading, isError } = useQuery({
@@ -213,34 +293,51 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
       transition={{ duration: 0.5 }}
       className="py-10 sm:py-16 px-3 sm:px-6"
     >
-      <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-10 max-w-6xl mx-auto font-[family-name:var(--font-display)]">
-        {title}
-      </h2>
-      <div className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 scrollbar-thin max-w-6xl mx-auto">
+      <div className="flex items-center justify-between max-w-6xl mx-auto mb-6 sm:mb-10">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground font-[family-name:var(--font-display)]">
+          {title}
+        </h2>
+        <Link
+          to="/brands"
+          className="text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Все бренды →
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 max-w-6xl mx-auto">
         {brands.map((brand, i) => (
           <motion.div
             key={brand.id}
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: i * 0.05 }}
+            transition={{ delay: i * 0.08 }}
+            className="min-h-[140px] sm:min-h-[180px]"
           >
             <Link
               to={`/brand/${brand.slug}`}
-              className="flex flex-col items-center gap-2 sm:gap-3 p-3 sm:p-6 rounded-lg sm:rounded-xl border border-border bg-card hover:border-primary/50 transition-colors min-w-[120px] sm:min-w-[180px] shrink-0"
+              className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-border/50 bg-card hover:border-foreground/20 hover:bg-accent/50 transition-all duration-300 h-full min-h-[140px] sm:min-h-[180px] text-center"
             >
-              {brand.logo ? (
-                <img
-                  src={brand.logo}
-                  alt={brand.name}
-                  className="h-10 w-10 sm:h-16 sm:w-16 object-contain"
-                />
-              ) : (
-                <div className="h-10 w-10 sm:h-16 sm:w-16 rounded-full bg-muted flex items-center justify-center text-base sm:text-xl font-bold text-primary">
-                  {brand.name[0]}
-                </div>
-              )}
-              <span className="text-xs sm:text-sm font-medium text-foreground">{brand.name}</span>
+              <span className="shrink-0 flex items-center justify-center h-10 w-10 sm:h-16 sm:w-16">
+                {brand.logo ? (
+                  <img
+                    src={brand.logo}
+                    alt={brand.name}
+                    className="max-h-10 max-w-10 sm:max-h-16 sm:max-w-16 object-contain"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span className="h-10 w-10 sm:h-16 sm:w-16 rounded-full bg-muted flex items-center justify-center text-base sm:text-xl font-bold text-primary font-[family-name:var(--font-display)]">
+                    {brand.name[0]}
+                  </span>
+                )}
+              </span>
+              <span className="text-xs sm:text-sm font-semibold text-foreground font-[family-name:var(--font-display)] line-clamp-1">
+                {brand.name}
+              </span>
+              <span className="text-[10px] sm:text-xs text-muted-foreground line-clamp-2 leading-relaxed min-h-[2.5rem] sm:min-h-[2.25rem]">
+                {brand.description ?? '\u00A0'}
+              </span>
             </Link>
           </motion.div>
         ))}
@@ -249,53 +346,42 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
   );
 }
 
+/* ─── Section Renderer ─── */
 function SectionRenderer({ section }: { section: PageSection }) {
-  switch (section.type) {
+  const type = String(section?.type ?? '');
+  switch (type) {
     case 'hero':
       return <HeroSection props={section.props ?? {}} />;
+    case 'marquee':
+      return <MarqueeSection />;
+    case 'stats':
+      return <StatsSection />;
     case 'featuredProducts':
       return <FeaturedProductsSection props={section.props ?? {}} />;
     case 'brandsShowcase':
       return <BrandsShowcaseSection props={section.props ?? {}} />;
     default:
+      // подстраховка по id на случай если type пришёл в другом формате
+      if (section?.id === 'marquee-1') return <MarqueeSection />;
+      if (section?.id === 'stats-1') return <StatsSection />;
       return null;
   }
 }
 
+/* ─── Home Page ─── */
 export function HomePage() {
-  const { data: page, isLoading } = useQuery({
+  const { data: page } = useQuery({
     queryKey: ['pages', 'home'],
     queryFn: () => api.get<{ sections?: PageSection[] }>('/pages/home'),
     retry: 2,
-    staleTime: 5 * 60 * 1000, // 5 минут
+    staleTime: 5 * 60 * 1000,
   });
 
-  if (isLoading) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="min-h-screen bg-background"
-      >
-        <Skeleton className="h-[85vh] w-full" />
-        <div className="py-16 px-6">
-          <Skeleton className="h-10 w-48 mb-10 mx-auto" />
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-6 max-w-6xl mx-auto">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="aspect-[4/5] rounded-xl" />
-            ))}
-          </div>
-        </div>
-      </motion.div>
-    );
-  }
-
-  // Используем DEFAULT_HOME_SECTIONS если есть ошибка или нет данных
+  // Всегда рендерим все 5 блоков без ожидания API (hero, бегущая строка, товары, статистика, бренды)
   const raw = page?.sections;
-  const sections =
-    Array.isArray(raw) && raw.length > 0
-      ? (raw as PageSection[])
-      : DEFAULT_HOME_SECTIONS;
+  const fromApi = Array.isArray(raw) && raw.length > 0 ? (raw as PageSection[]) : [];
+  const byType = new Map(fromApi.map((s) => [String(s.type), s]));
+  const sections: PageSection[] = DEFAULT_HOME_SECTIONS.map((def) => byType.get(def.type) ?? def);
 
   return (
     <motion.div
@@ -305,13 +391,13 @@ export function HomePage() {
       className="min-h-screen bg-background"
     >
       {sections.map((section, i) => (
-          <motion.div
-            key={section.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1, duration: 0.5 }}
-          >
-            <SectionRenderer section={section} />
+        <motion.div
+          key={`${section.type}-${section.id}`}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: i * 0.1, duration: 0.5 }}
+        >
+          <SectionRenderer section={section} />
         </motion.div>
       ))}
     </motion.div>

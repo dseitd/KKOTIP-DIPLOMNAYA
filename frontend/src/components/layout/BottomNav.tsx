@@ -5,6 +5,7 @@ import { useCartStore } from '@/stores/cart.store';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useFooterInView } from '@/contexts/footer-in-view.context';
 
 function CatalogIcon({ size = 22, className }: { size?: number; className?: string }) {
   return (
@@ -67,6 +68,7 @@ export function BottomNav() {
   const { user, isAuthenticated } = useAuthStore();
   const { totalQuantity: cartCount } = useCartStore();
   const { heroInView } = useHeroInView();
+  const { footerInView } = useFooterInView();
 
   const profileLink = isAuthenticated
     ? user?.role === 'ADMIN'
@@ -85,6 +87,11 @@ export function BottomNav() {
     return null;
   }
 
+  /** На регистрации прячем нижнюю панель на телефоне/планшете */
+  if (location.pathname === '/register') {
+    return null;
+  }
+
   const mainItems = [
     { to: '/', label: 'Главная', icon: Home },
     { to: '/catalog', label: 'Каталог', icon: CatalogIcon },
@@ -99,41 +106,51 @@ export function BottomNav() {
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
     >
       <div className="flex items-center justify-around h-14">
-        {mainItems.map((item) => {
-          const isActive =
-            location.pathname === item.to ||
-            (item.to === '/admin' && location.pathname.startsWith('/admin')) ||
-            (item.to === '/dashboard' && location.pathname.startsWith('/dashboard')) ||
-            (item.to === '/profile' && location.pathname.startsWith('/profile')) ||
-            (item.to === '/brands' && location.pathname.startsWith('/brands'));
-          const Icon = item.icon;
-          const badge = 'showBadge' in item && item.showBadge && cartCount > 0;
+        {footerInView ? (
+          <div className="w-full h-full flex items-center justify-center">
+            <span className="text-2xl font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
+              MERCHWORK
+            </span>
+          </div>
+        ) : (
+          <>
+            {mainItems.map((item) => {
+              const isActive =
+                location.pathname === item.to ||
+                (item.to === '/admin' && location.pathname.startsWith('/admin')) ||
+                (item.to === '/dashboard' && location.pathname.startsWith('/dashboard')) ||
+                (item.to === '/profile' && location.pathname.startsWith('/profile')) ||
+                (item.to === '/brands' && location.pathname.startsWith('/brands'));
+              const Icon = item.icon;
+              const badge = 'showBadge' in item && item.showBadge && cartCount > 0;
 
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              className={cn(
-                'flex flex-col items-center justify-center gap-0.5 flex-1 py-2 text-xs font-medium transition-colors min-w-0',
-                isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <span className="relative inline-flex">
-                <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-                {badge && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
-                  >
-                    {cartCount > 99 ? '99+' : cartCount}
-                  </motion.span>
-                )}
-              </span>
-              <span className="truncate max-w-[64px]">{item.label}</span>
-            </Link>
-          );
-        })}
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={cn(
+                    'flex flex-col items-center justify-center gap-0.5 flex-1 py-2 text-xs font-medium transition-colors min-w-0',
+                    isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <span className="relative inline-flex">
+                    <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                    {badge && (
+                      <motion.span
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground"
+                      >
+                        {cartCount > 99 ? '99+' : cartCount}
+                      </motion.span>
+                    )}
+                  </span>
+                  <span className="truncate max-w-[64px]">{item.label}</span>
+                </Link>
+              );
+            })}
+          </>
+        )}
       </div>
     </nav>
   );

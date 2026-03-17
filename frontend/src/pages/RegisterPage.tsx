@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/auth.store';
 import { cn } from '@/lib/utils';
+import { MobileBackBar } from '@/components/layout/MobileBackBar';
 
 function getPasswordStrength(pwd: string): number {
   let score = 0;
@@ -60,8 +61,10 @@ export function RegisterPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.4 }}
-      className="min-h-screen bg-background text-foreground flex items-center justify-center px-6 py-12"
+      className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
     >
+      <MobileBackBar fallbackTo="/" />
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-6">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -69,11 +72,11 @@ export function RegisterPage() {
         className="w-full max-w-md"
       >
         <h1 className="text-3xl font-bold text-center mb-2">Регистрация</h1>
-        <p className="text-muted-foreground text-center mb-10">
+        <p className="text-muted-foreground text-center mb-6 sm:mb-10">
           Создайте аккаунт MERCHWORK
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           <div>
             <label className="text-sm font-medium mb-2 block">Имя</label>
             <Input
@@ -155,6 +158,11 @@ export function RegisterPage() {
           </Link>
         </p>
       </motion.div>
+      </div>
+      <div
+        className="md:hidden"
+        style={{ height: 'calc(56px + max(env(safe-area-inset-bottom), 8px))' }}
+      />
     </motion.div>
   );
 }

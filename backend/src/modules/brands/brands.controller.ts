@@ -5,12 +5,13 @@ import {
   Patch,
   Body,
   Param,
+  Query,
 } from '@nestjs/common';
 import { BrandsService } from './brands.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { CreateBrandDto, UpdateBrandDto } from './dto/brands.dto';
+import { BrandQueryDto, CreateBrandDto, UpdateBrandDto } from './dto/brands.dto';
 
 @Controller('brands')
 export class BrandsController {
@@ -18,8 +19,8 @@ export class BrandsController {
 
   @Public()
   @Get()
-  findAll() {
-    return this.brands.findAll();
+  findAll(@Query() query: BrandQueryDto) {
+    return this.brands.findAll(query);
   }
 
   @Roles('BRAND_OWNER')

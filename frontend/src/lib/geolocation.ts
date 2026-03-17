@@ -35,6 +35,10 @@ export interface GeoAddress {
   state: string;
   zip: string;
   country: string;
+  /** Улица/дом одной строкой (если удалось определить) */
+  street?: string;
+  /** ISO country code (ru/kz/...) */
+  countryCode?: string;
 }
 
 function getNavigator(): Geolocation | undefined {
@@ -80,6 +84,11 @@ interface NominatimAddress {
   village?: string;
   municipality?: string;
   county?: string;
+  road?: string;
+  house_number?: string;
+  house?: string;
+  pedestrian?: string;
+  suburb?: string;
 }
 
 /**
@@ -92,7 +101,7 @@ export async function reverseGeocode(lat: number, lon: number): Promise<GeoAddre
   url.searchParams.set('lon', String(lon));
   url.searchParams.set('format', 'json');
   url.searchParams.set('addressdetails', '1');
-  url.searchParams.set('zoom', '10'); // город/регион, не улица
+  url.searchParams.set('zoom', '18'); // пытаемся получить улицу/дом + индекс
 
   const res = await fetch(url.toString(), {
     headers: {
@@ -118,7 +127,68 @@ export async function reverseGeocode(lat: number, lon: number): Promise<GeoAddre
 
   if (!city && !state) return null;
 
-  return { city, state, zip, country };
+  const road = addr.road ?? addr.pedestrian ?? '';
+  const house = addr.house_number ?? addr.house ?? '';
+  const street = [road, house].filter(Boolean).join(', ') || undefined;
+
+  return { city, state, zip, country, street, countryCode };
+}
+
+async function fetchOverpassJson(query: string, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as any;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/**
+ * Best-effort: для РФ пытаемся уточнить индекс по ближайшему отделению почты.
+ * В OSM у отделений часто есть addr:postcode.
+ */
+async function getRuPostcodeFromNearestPostOffice(
+  lat: number,
+  lon: number,
+): Promise<string | null> {
+  const radiusMeters = 6000;
+  const q = `
+[out:json][timeout:8];
+(
+  node(around:${radiusMeters},${lat},${lon})["amenity"="post_office"];
+  way(around:${radiusMeters},${lat},${lon})["amenity"="post_office"];
+  relation(around:${radiusMeters},${lat},${lon})["amenity"="post_office"];
+);
+out center 15;
+`.trim();
+
+  const json = await fetchOverpassJson(q);
+  const els: any[] = Array.isArray(json?.elements) ? json.elements : [];
+  if (els.length === 0) return null;
+
+  // выбираем первый элемент с postcode
+  for (const el of els) {
+    const tags = el?.tags ?? {};
+    const pc =
+      tags['addr:postcode'] ??
+      tags['postal_code'] ??
+      tags['postcode'] ??
+      tags['addr:postal_code'];
+    if (typeof pc === 'string' && pc.trim().length >= 5) {
+      return pc.trim();
+    }
+  }
+  return null;
 }
 
 /**
@@ -131,5 +201,18 @@ export async function getAddressFromGeolocation(): Promise<GeoAddress> {
   if (!address) {
     throw new Error('Определён регион вне зоны доставки. Укажите адрес вручную.');
   }
+
+  // Для РФ пытаемся уточнить индекс по ближайшей почте, если индекс не найден / выглядит странно
+  if (address.countryCode === 'ru') {
+    const zip = (address.zip ?? '').trim();
+    const looksValid = /^\d{6}$/.test(zip);
+    if (!looksValid) {
+      const pc = await getRuPostcodeFromNearestPostOffice(lat, lon);
+      if (pc && /^\d{6}$/.test(pc)) {
+        address.zip = pc;
+      }
+    }
+  }
+
   return address;
 }

@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { formatPrice, cn } from '@/lib/utils';
 import { Trash2, Minus, Plus, MapPin } from 'lucide-react';
 import type { UserAddress } from '@/types';
+import { MobileBackBar } from '@/components/layout/MobileBackBar';
 
 export function CartPage() {
   const navigate = useNavigate();
@@ -38,16 +39,24 @@ export function CartPage() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="min-h-screen bg-background text-foreground flex items-center justify-center"
+        className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
       >
-        <div className="text-center">
-          <p className="text-muted-foreground mb-6">
-            Войдите, чтобы увидеть корзину
-          </p>
-          <Button asChild className="bg-primary text-primary-foreground">
-            <Link to="/login">Войти</Link>
-          </Button>
+        <MobileBackBar fallbackTo="/" />
+        <div className="flex-1 flex items-center justify-center px-4">
+          <div className="text-center w-full max-w-sm">
+            <p className="text-muted-foreground mb-6">
+              Войдите, чтобы увидеть корзину
+            </p>
+            <Button asChild className="bg-primary text-primary-foreground">
+              <Link to="/login">Войти</Link>
+            </Button>
+          </div>
         </div>
+        {/* Spacer под нижнюю навигацию, чтобы центр считался по видимой зоне */}
+        <div
+          className="md:hidden"
+          style={{ height: 'calc(56px + max(env(safe-area-inset-bottom), 8px))' }}
+        />
       </motion.div>
     );
   }
@@ -57,13 +66,16 @@ export function CartPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.4 }}
-      className="min-h-screen bg-background text-foreground"
+      className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
     >
-      <div className="max-w-4xl mx-auto px-6 py-10">
-        <h1 className="text-3xl font-bold mb-10">Корзина</h1>
+      <MobileBackBar fallbackTo="/" />
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 w-full max-md:flex max-md:flex-col">
+        <div className="shrink-0">
+          <h1 className="text-2xl sm:text-3xl font-bold mb-4 sm:mb-10">Корзина</h1>
+        </div>
 
         {isLoading ? (
-          <div className="space-y-4">
+          <div className="space-y-4 max-md:flex-1 max-md:flex max-md:flex-col max-md:justify-center">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
@@ -75,7 +87,7 @@ export function CartPage() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="text-center py-20"
+            className="text-center max-md:flex-1 max-md:flex max-md:flex-col max-md:items-center max-md:justify-center py-12 sm:py-20"
           >
             <p className="text-muted-foreground text-lg mb-6">
               Корзина пуста
@@ -86,16 +98,17 @@ export function CartPage() {
           </motion.div>
         ) : (
           <>
-            <div className="space-y-6">
+            {/* На мобилке скроллим только список, а не всю страницу */}
+            <div className="space-y-4 sm:space-y-6 pb-24 md:pb-0 max-md:flex-1 max-md:overflow-y-auto max-md:pr-1 scrollbar-thin">
               {items.map((item, i) => (
                 <motion.div
                   key={item.id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  className="flex gap-6 p-4 rounded-xl border border-border bg-card"
+                  className="flex gap-4 sm:gap-6 p-3 sm:p-4 rounded-xl border border-border bg-card"
                 >
-                  <div className="w-24 h-24 shrink-0 rounded-lg overflow-hidden bg-muted">
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg overflow-hidden bg-muted">
                     <img
                       src={item.product.images?.[0] ?? '/placeholder-product.webp'}
                       alt={item.product.name}
@@ -137,16 +150,16 @@ export function CartPage() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
                     <button
                       onClick={() =>
                         updateItem(item.id, Math.max(1, item.quantity - 1))
                       }
-                      className="p-1 rounded hover:bg-muted"
+                      className="p-1.5 rounded hover:bg-muted"
                     >
                       <Minus size={16} />
                     </button>
-                    <span className="w-8 text-center">{item.quantity}</span>
+                    <span className="w-7 sm:w-8 text-center text-sm">{item.quantity}</span>
                     <button
                       onClick={() =>
                         updateItem(
@@ -154,7 +167,7 @@ export function CartPage() {
                           Math.min(item.product.stock, item.quantity + 1)
                         )
                       }
-                      className="p-1 rounded hover:bg-muted"
+                      className="p-1.5 rounded hover:bg-muted"
                     >
                       <Plus size={16} />
                     </button>
@@ -174,7 +187,8 @@ export function CartPage() {
               ))}
             </div>
 
-            <div className="mt-12 pt-8 border-t border-border">
+            {/* Desktop summary */}
+            <div className="hidden md:block mt-12 pt-8 border-t border-border">
               {addresses.length > 0 && (
                 <div className="mb-6">
                   <p className="text-sm font-medium mb-2 flex items-center gap-2">
@@ -231,6 +245,30 @@ export function CartPage() {
               >
                 Оформить заказ
               </Button>
+            </div>
+
+            {/* Mobile/tablet: fixed bottom bar (above BottomNav) */}
+            <div
+              className="md:hidden fixed left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-2xl px-4 py-3"
+              style={{ bottom: 'calc(56px + max(env(safe-area-inset-bottom), 8px))' }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">Итого</p>
+                  <p className="text-lg font-bold text-foreground truncate">{formatPrice(total)}</p>
+                </div>
+                <Button
+                  size="lg"
+                  className="h-11 px-5 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0"
+                  onClick={() =>
+                    navigate('/checkout', {
+                      state: selectedAddressId ? { addressId: selectedAddressId } : undefined,
+                    })
+                  }
+                >
+                  Оформить
+                </Button>
+              </div>
             </div>
           </>
         )}

@@ -857,36 +857,39 @@ async function main() {
   // ═══════════════════════════════════════════
   // Home page
   // ═══════════════════════════════════════════
+  const homeSections = [
+    {
+      id: 'hero-1',
+      type: 'hero',
+      props: {
+        title: 'MERCHWORK',
+        subtitle: 'Весь мерч в одном месте',
+        description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей',
+        ctaText: 'Каталог',
+        ctaLink: '/catalog',
+        backgroundStyle: 'gradient',
+      },
+    },
+    { id: 'marquee-1', type: 'marquee', props: {} },
+    {
+      id: 'featured-1',
+      type: 'featuredProducts',
+      props: { title: 'Горячие новинки', limit: 8 },
+    },
+    { id: 'stats-1', type: 'stats', props: {} },
+    {
+      id: 'brands-1',
+      type: 'brandsShowcase',
+      props: { title: 'Бренды на MERCHWORK' },
+    },
+  ];
   await prisma.sitePage.upsert({
     where: { slug: 'home' },
-    update: {},
+    update: { sections: homeSections as any },
     create: {
       slug: 'home',
       title: 'MERCHWORK — Маркетплейс мерча',
-      sections: [
-        {
-          id: 'hero-1',
-          type: 'hero',
-          props: {
-            title: 'MERCHWORK',
-            subtitle: 'Весь мерч в одном месте',
-            description: 'Находи уникальный мерч от независимых брендов и музыкальных исполнителей',
-            ctaText: 'Каталог',
-            ctaLink: '/catalog',
-            backgroundStyle: 'gradient',
-          },
-        },
-        {
-          id: 'featured-1',
-          type: 'featuredProducts',
-          props: { title: 'Горячие новинки', limit: 8 },
-        },
-        {
-          id: 'brands-1',
-          type: 'brandsShowcase',
-          props: { title: 'Бренды на MERCHWORK' },
-        },
-      ],
+      sections: homeSections as any,
     },
   });
 

@@ -14,7 +14,6 @@ import type { Order, UserAddress } from '@/types';
 import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
 
 const emptyAddress = {
-  label: '',
   recipientName: '',
   contactPhone: '',
   street: '',
@@ -106,7 +105,6 @@ export function ProfilePage() {
   const startEditAddress = (addr: UserAddress) => {
     setEditingAddressId(addr.id);
     setAddressForm({
-      label: addr.label ?? '',
       recipientName: addr.recipientName ?? '',
       contactPhone: addr.contactPhone ?? '',
       street: addr.street,
@@ -232,7 +230,6 @@ export function ProfilePage() {
                 className="flex flex-wrap items-start justify-between gap-2 p-4 rounded-xl border border-border bg-muted/20"
               >
                 <div>
-                  {addr.label && <p className="font-medium text-sm">{addr.label}</p>}
                   {addr.recipientName && (
                     <p className="text-sm text-muted-foreground">Получатель: {addr.recipientName}</p>
                   )}
@@ -271,15 +268,10 @@ export function ProfilePage() {
                       state: addr.state,
                       zip: addr.zip,
                       country: addr.country,
+                      street: addr.street ?? f.street,
                     }))
                   }
                   className="mb-2"
-                />
-                <Input
-                  placeholder="Название (Дом, Работа, Маме на подарок)"
-                  value={addressForm.label}
-                  onChange={(e) => setAddressForm((f) => ({ ...f, label: e.target.value }))}
-                  className="bg-background border-border"
                 />
                 <Input
                   placeholder="Получатель (ФИО) — для подарка"
