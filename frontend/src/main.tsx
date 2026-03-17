@@ -78,6 +78,11 @@ function App() {
   const refreshAuth = useAuthStore((s) => s.refreshAuth);
 
   useEffect(() => {
+    // Убираем preloader (он вообще создаётся только для standalone)
+    document.getElementById('app-splash')?.remove();
+  }, []);
+
+  useEffect(() => {
     refreshAuth();
   }, [refreshAuth]);
 
@@ -88,11 +93,34 @@ function App() {
         <Toaster
           position="top-right"
           toastOptions={{
-            duration: 3000,
+            duration: 3200,
             style: {
-              background: '#18181b',
-              color: '#fff',
-              border: '1px solid #27272a',
+              background: 'rgba(24, 24, 27, 0.78)',
+              color: 'rgba(255, 255, 255, 0.92)',
+              border: '1px solid rgba(255, 255, 255, 0.10)',
+              borderRadius: '16px',
+              boxShadow: '0 16px 48px -24px rgba(0,0,0,0.75)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              padding: '12px 14px',
+              fontSize: '13px',
+              lineHeight: '18px',
+              letterSpacing: '0.2px',
+              maxWidth: '360px',
+            },
+            success: {
+              iconTheme: { primary: '#22c55e', secondary: '#0b0b0e' },
+              style: {
+                background: 'rgba(24, 24, 27, 0.78)',
+                border: '1px solid rgba(34, 197, 94, 0.25)',
+              },
+            },
+            error: {
+              iconTheme: { primary: '#ef4444', secondary: '#0b0b0e' },
+              style: {
+                background: 'rgba(24, 24, 27, 0.78)',
+                border: '1px solid rgba(239, 68, 68, 0.25)',
+              },
             },
           }}
         />

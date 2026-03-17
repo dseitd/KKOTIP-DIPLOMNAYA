@@ -46,6 +46,31 @@ export class AdminController {
     return this.admin.verifyBrand(id);
   }
 
+  @Get('brands')
+  getBrands() {
+    return this.admin.getBrands();
+  }
+
+  @Patch('brands/:id/toggle-active')
+  toggleBrandActive(@Param('id') id: string) {
+    return this.admin.toggleBrandActive(id);
+  }
+
+  @Get('brands/:id/products')
+  getBrandProducts(@Param('id') id: string) {
+    return this.admin.getBrandProducts(id);
+  }
+
+  @Patch('products/:id/toggle-active')
+  toggleProductActive(@Param('id') id: string) {
+    return this.admin.toggleProductActive(id);
+  }
+
+  @Delete('products/:id')
+  deleteProduct(@Param('id') id: string) {
+    return this.admin.deleteProduct(id);
+  }
+
   @Delete('brands/:id')
   deleteBrand(@Param('id') id: string) {
     return this.admin.deleteBrand(id);

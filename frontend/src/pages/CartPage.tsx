@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { useCartStore } from '@/stores/cart.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { formatPrice, cn } from '@/lib/utils';
+import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
+import { ProgressiveImage } from '@/components/media/ProgressiveImage';
 import { Trash2, Minus, Plus, MapPin } from 'lucide-react';
 import type { UserAddress } from '@/types';
 import { MobileBackBar } from '@/components/layout/MobileBackBar';
@@ -17,6 +19,7 @@ export function CartPage() {
   const { items, total, isLoading, fetchCart, updateItem, removeItem } =
     useCartStore();
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
 
   const { data: addresses = [] } = useQuery({
     queryKey: ['addresses'],
@@ -27,6 +30,29 @@ export function CartPage() {
   useEffect(() => {
     if (isAuthenticated) fetchCart();
   }, [isAuthenticated, fetchCart]);
+
+  // Выбор товаров для оформления: по умолчанию — все.
+  useEffect(() => {
+    if (items.length === 0) {
+      setSelectedItemIds(new Set());
+      return;
+    }
+    setSelectedItemIds((prev) => {
+      const next = new Set<string>();
+      const ids = new Set(items.map((i) => i.id));
+      for (const id of prev) if (ids.has(id)) next.add(id);
+      if (next.size === 0) for (const it of items) next.add(it.id);
+      return next;
+    });
+  }, [items]);
+
+  const selectedItems = items.filter((i) => selectedItemIds.has(i.id));
+  const selectedTotal = selectedItems.reduce(
+    (sum, item) => sum + Number(item.product.price) * item.quantity,
+    0
+  );
+  const allSelected = items.length > 0 && selectedItemIds.size === items.length;
+  const anySelected = selectedItemIds.size > 0;
 
   useEffect(() => {
     if (addresses.length > 0 && selectedAddressId === null) {
@@ -69,7 +95,7 @@ export function CartPage() {
       className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
     >
       <MobileBackBar fallbackTo="/" />
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 w-full max-md:flex max-md:flex-col">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 w-full max-md:flex max-md:flex-col max-md:min-h-0">
         <div className="shrink-0">
           <h1 className="text-2xl sm:text-3xl font-bold mb-4 sm:mb-10">Корзина</h1>
         </div>
@@ -98,27 +124,112 @@ export function CartPage() {
           </motion.div>
         ) : (
           <>
-            {/* На мобилке скроллим только список, а не всю страницу */}
-            <div className="space-y-4 sm:space-y-6 pb-24 md:pb-0 max-md:flex-1 max-md:overflow-y-auto max-md:pr-1 scrollbar-thin">
+            <div className="flex items-center justify-between gap-3 mb-4 sm:mb-6">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSelectedItemIds(() => {
+                      const next = new Set<string>();
+                      if (checked) for (const it of items) next.add(it.id);
+                      return next;
+                    });
+                  }}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                Выбрать всё
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Выбрано: <span className="font-semibold text-foreground">{selectedItemIds.size}</span>
+              </p>
+            </div>
+
+            {/* На мобилке скроллим только список (и только если товаров больше одного) */}
+            <div
+              className={cn(
+                'space-y-4 sm:space-y-6 md:pb-0 max-md:pb-[calc(120px+max(env(safe-area-inset-bottom),8px))]',
+                // чтобы overflow-y работал внутри flex-контейнера
+                'max-md:min-h-0',
+                items.length > 1
+                  ? 'max-md:flex-1 max-md:overflow-y-auto max-md:pr-1 scrollbar-thin'
+                  : 'max-md:overflow-visible'
+              )}
+            >
               {items.map((item, i) => (
                 <motion.div
                   key={item.id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  className="flex gap-4 sm:gap-6 p-3 sm:p-4 rounded-xl border border-border bg-card"
+                  className="flex gap-3 sm:gap-6 p-3 sm:p-4 rounded-xl border border-border bg-card"
                 >
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-lg overflow-hidden bg-muted">
-                    <img
-                      src={item.product.images?.[0] ?? '/placeholder-product.webp'}
-                      alt={item.product.name}
-                      className="w-full h-full object-cover"
-                    />
+                  {/* Left: checkbox left of image + qty (mobile) */}
+                  <div className="shrink-0 flex flex-col items-center gap-2">
+                    <div className="flex items-start gap-2">
+                      <label className="pt-1 flex items-center justify-center cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={selectedItemIds.has(item.id)}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSelectedItemIds((prev) => {
+                              const next = new Set(prev);
+                              if (checked) next.add(item.id);
+                              else next.delete(item.id);
+                              return next;
+                            });
+                          }}
+                          className="h-4 w-4 rounded border-border accent-primary"
+                          aria-label="Выбрать товар для оформления"
+                        />
+                      </label>
+
+                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg overflow-hidden bg-muted">
+                      <ProgressiveImage
+                        src={thumbUrl(item.product.images?.[0], { w: 180, q: 55 })}
+                        placeholderSrc={blurPlaceholderUrl(item.product.images?.[0])}
+                        fallbackSrc={item.product.images?.[0]}
+                        alt={item.product.name}
+                        className="h-full w-full"
+                        imgClassName="object-cover"
+                        loading="lazy"
+                        fetchPriority="low"
+                      />
+                      </div>
+                    </div>
+
+                    {/* Qty controls under image on mobile; desktop keeps old inline controls */}
+                    <div className="md:hidden flex items-center gap-2 rounded-xl border border-border bg-background/40 px-2 py-1">
+                      <button
+                        type="button"
+                        onClick={() => updateItem(item.id, Math.max(1, item.quantity - 1))}
+                        className="p-1.5 rounded-lg hover:bg-muted"
+                        aria-label="Уменьшить количество"
+                      >
+                        <Minus size={16} />
+                      </button>
+                      <span className="w-6 text-center text-sm font-semibold tabular-nums">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateItem(item.id, Math.min(item.product.stock, item.quantity + 1))
+                        }
+                        className="p-1.5 rounded-lg hover:bg-muted"
+                        aria-label="Увеличить количество"
+                      >
+                        <Plus size={16} />
+                      </button>
+                    </div>
                   </div>
+
                   <div className="flex-1 min-w-0">
                     <Link
                       to={`/product/${item.product.brand?.slug}/${item.product.slug}${item.size ? `?size=${encodeURIComponent(item.size)}` : ''}`}
-                      className="font-medium hover:text-primary transition-colors"
+                      className="font-medium hover:text-primary transition-colors line-clamp-2"
                     >
                       {item.product.name}
                     </Link>
@@ -131,27 +242,12 @@ export function CartPage() {
                           Размер: <span className="font-medium text-foreground">{item.size}</span>
                         </span>
                       )}
-                      {(item.product.color || item.product.colorName || item.color) && (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          Цвет:
-                          {(item.product.color || item.color) && (
-                            <span
-                              className="inline-block w-4 h-4 rounded-full border border-border shrink-0"
-                              style={{
-                                backgroundColor: item.product.color || item.color || '#ccc',
-                              }}
-                              title={item.product.colorName || item.color || undefined}
-                            />
-                          )}
-                          <span className="font-medium text-foreground">
-                            {item.product.colorName || item.color || '—'}
-                          </span>
-                        </span>
-                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 sm:gap-2">
+                  {/* Qty controls on desktop */}
+                  <div className="hidden md:flex items-center gap-1.5 sm:gap-2">
                     <button
+                      type="button"
                       onClick={() =>
                         updateItem(item.id, Math.max(1, item.quantity - 1))
                       }
@@ -159,8 +255,9 @@ export function CartPage() {
                     >
                       <Minus size={16} />
                     </button>
-                    <span className="w-7 sm:w-8 text-center text-sm">{item.quantity}</span>
+                    <span className="w-7 sm:w-8 text-center text-sm tabular-nums">{item.quantity}</span>
                     <button
+                      type="button"
                       onClick={() =>
                         updateItem(
                           item.id,
@@ -172,13 +269,24 @@ export function CartPage() {
                       <Plus size={16} />
                     </button>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-semibold">
+
+                  {/* Right: price + delete (keep inside card) */}
+                  <div className="text-right shrink-0 flex flex-col items-end justify-between">
+                    <p className="font-semibold text-sm sm:text-base whitespace-nowrap">
                       {formatPrice(Number(item.product.price) * item.quantity)}
                     </p>
                     <button
-                      onClick={() => removeItem(item.id)}
-                      className="mt-2 p-1 text-muted-foreground hover:text-destructive transition-colors"
+                      type="button"
+                      onClick={() => {
+                        setSelectedItemIds((prev) => {
+                          const next = new Set(prev);
+                          next.delete(item.id);
+                          return next;
+                        });
+                        removeItem(item.id);
+                      }}
+                      className="p-1 text-muted-foreground hover:text-destructive transition-colors"
+                      aria-label="Удалить товар"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -231,15 +339,19 @@ export function CartPage() {
               <div className="flex justify-between items-center mb-6">
                 <span className="text-xl font-bold">Итого</span>
                 <span className="text-2xl font-bold text-primary">
-                  {formatPrice(total)}
+                  {formatPrice(selectedTotal)}
                 </span>
               </div>
               <Button
                 size="lg"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
+                disabled={!anySelected}
                 onClick={() =>
                   navigate('/checkout', {
-                    state: selectedAddressId ? { addressId: selectedAddressId } : undefined,
+                    state: {
+                      ...(selectedAddressId ? { addressId: selectedAddressId } : null),
+                      selectedItemIds: Array.from(selectedItemIds),
+                    },
                   })
                 }
               >
@@ -247,22 +359,29 @@ export function CartPage() {
               </Button>
             </div>
 
-            {/* Mobile/tablet: fixed bottom bar (above BottomNav) */}
+            {/* Mobile/tablet: fixed bottom bar (replaces BottomNav when cart has items) */}
             <div
               className="md:hidden fixed left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur-2xl px-4 py-3"
-              style={{ bottom: 'calc(56px + max(env(safe-area-inset-bottom), 8px))' }}
+              style={{
+                bottom: 0,
+                paddingBottom: 'max(env(safe-area-inset-bottom), 8px)',
+              }}
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Итого</p>
-                  <p className="text-lg font-bold text-foreground truncate">{formatPrice(total)}</p>
+                  <p className="text-lg font-bold text-foreground truncate">{formatPrice(selectedTotal)}</p>
                 </div>
                 <Button
                   size="lg"
                   className="h-11 px-5 bg-primary text-primary-foreground hover:bg-primary/90 font-bold shrink-0"
+                  disabled={!anySelected}
                   onClick={() =>
                     navigate('/checkout', {
-                      state: selectedAddressId ? { addressId: selectedAddressId } : undefined,
+                      state: {
+                        ...(selectedAddressId ? { addressId: selectedAddressId } : null),
+                        selectedItemIds: Array.from(selectedItemIds),
+                      },
                     })
                   }
                 >

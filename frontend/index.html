@@ -2,11 +2,87 @@
 <html lang="ru" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-dark.svg?v=1" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg?v=1" media="(prefers-color-scheme: light)" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="MERCHWORK — маркетплейс мерча и малотиражной одежды" />
     <meta name="theme-color" content="#141414" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      /* App splash (до загрузки React/CSS) — показываем ТОЛЬКО в standalone */
+      #app-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        place-items: center;
+        background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255,255,255,0.08), transparent),
+          linear-gradient(135deg, #141414, #1f1f1f, #141414);
+        color: #fafafa;
+        font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      }
+      #app-splash::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(42,42,42,1) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(42,42,42,1) 1px, transparent 1px);
+        background-size: 4rem 4rem;
+        opacity: 0.07;
+        pointer-events: none;
+      }
+      .splash-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        padding: 24px;
+        text-align: center;
+      }
+      .splash-logo {
+        font-weight: 800;
+        letter-spacing: -0.06em;
+        font-size: 34px;
+        line-height: 1;
+      }
+      .splash-spinner {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        border: 2px solid rgba(250,250,250,0.18);
+        border-top-color: rgba(250,250,250,0.9);
+        animation: splash-spin 1s linear infinite;
+      }
+      @keyframes splash-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .splash-spinner { animation: none; }
+      }
+    </style>
+    <script>
+      (function () {
+        // Показываем splash только если запущено как установленное приложение (PWA/ярлык)
+        try {
+          var isStandalone =
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            (typeof navigator !== 'undefined' && (navigator.standalone === true));
+          var el = document.getElementById('app-splash');
+          if (!el) return;
+          if (isStandalone) {
+            el.style.display = 'grid';
+          } else {
+            el.remove();
+          }
+        } catch (e) {
+          var el2 = document.getElementById('app-splash');
+          if (el2) el2.remove();
+        }
+      })();
+    </script>
     <!-- Resource hints для быстрой загрузки -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,7 +97,13 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>MERCHWORK</title>
   </head>
-  <body class="min-h-screen bg-[#09090B] text-white antialiased">
+  <body class="min-h-screen bg-[#141414] text-white antialiased">
+    <div id="app-splash" aria-label="MERCHWORK loading">
+      <div class="splash-inner">
+        <div class="splash-logo">MERCHWORK</div>
+        <div class="splash-spinner" aria-hidden="true"></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

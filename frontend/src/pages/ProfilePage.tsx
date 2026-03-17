@@ -26,7 +26,7 @@ const emptyAddress = {
 export function ProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, logout } = useAuthStore();
   const [editMode, setEditMode] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
   const [saving, setSaving] = useState(false);
@@ -177,18 +177,6 @@ export function ProfilePage() {
                 <div>
                   <p className="text-sm text-muted-foreground">Email</p>
                   <p className="font-medium">{user?.email}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Роль</p>
-                  <p className="font-medium">
-                    {user?.role === 'CUSTOMER'
-                      ? 'Клиент'
-                      : user?.role === 'BRAND_OWNER'
-                      ? 'Владелец бренда'
-                      : user?.role === 'ADMIN'
-                      ? 'Админ'
-                      : user?.role}
-                  </p>
                 </div>
                 <Button
                   variant="outline"
@@ -385,6 +373,19 @@ export function ProfilePage() {
         ) : (
           <p className="text-muted-foreground">Заказов пока нет</p>
         )}
+
+        <div className="mt-10 pt-6 border-t border-border/50">
+          <Button
+            variant="outline"
+            className="w-full border-destructive/40 text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={async () => {
+              await logout();
+              navigate('/');
+            }}
+          >
+            Выйти
+          </Button>
+        </div>
       </div>
     </motion.div>
   );

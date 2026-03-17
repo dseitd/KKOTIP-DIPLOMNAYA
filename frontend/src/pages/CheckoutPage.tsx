@@ -55,7 +55,19 @@ export function CheckoutPage() {
     enabled: isAuthenticated,
   });
 
-  const stateAddressId = (location.state as { addressId?: string } | null)?.addressId;
+  const state = (location.state as { addressId?: string; selectedItemIds?: string[] } | null) ?? null;
+  const stateAddressId = state?.addressId;
+  const stateSelectedItemIds = state?.selectedItemIds;
+
+  const selectedCartItems =
+    Array.isArray(stateSelectedItemIds) && stateSelectedItemIds.length > 0
+      ? items.filter((i) => stateSelectedItemIds.includes(i.id))
+      : items;
+
+  const selectedTotal = selectedCartItems.reduce(
+    (sum, item) => sum + Number(item.product.price) * item.quantity,
+    0
+  );
 
   useEffect(() => {
     if (user?.email) setForm((f) => ({ ...f, contactEmail: user.email }));
@@ -87,12 +99,12 @@ export function CheckoutPage() {
     return null;
   }
 
-  if (items.length === 0) {
+  if (selectedCartItems.length === 0) {
     navigate('/cart');
     return null;
   }
 
-  const orderItems = items.map((item: CartItem) => ({
+  const orderItems = selectedCartItems.map((item: CartItem) => ({
     productId: item.productId,
     quantity: item.quantity,
     size: item.size,
@@ -154,11 +166,11 @@ export function CheckoutPage() {
       const paymentRes = await (form.paymentProvider === 'STRIPE'
         ? api.post<{ url: string }>('/payments/stripe/session', {
             orderId: order.id,
-            amount: total,
+            amount: selectedTotal || total,
           })
         : api.post<{ confirmation_url: string }>(
             '/payments/yookassa/payment',
-            { orderId: order.id, amount: total }
+            { orderId: order.id, amount: selectedTotal || total }
           ));
 
       const url =

@@ -8,6 +8,7 @@ import { ProductCard } from '@/components/catalog/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import { ProductSearch } from '@/components/search/ProductSearch';
+import { cn } from '@/lib/utils';
 import type { PageSection, Product, Brand } from '@/types';
 
 const DEFAULT_HOME_SECTIONS: PageSection[] = [
@@ -20,7 +21,7 @@ const DEFAULT_HOME_SECTIONS: PageSection[] = [
 
 /* ─── Marquee / Бегущая строка ─── */
 function MarqueeSection() {
-  const items = ['NEW DROPS', 'LIMITED EDITIONS', 'EXCLUSIVE MERCH', 'STREETWEAR', 'INDEPENDENT BRANDS', 'MERCHWORK'];
+  const items = ['НОВЫЕ ДРОПЫ', 'ЛИМИТИРОВАННЫЕ КОЛЛЕКЦИИ', 'ЭКСКЛЮЗИВНЫЙ МЕРЧ', 'СТРИТВИР', 'НЕЗАВИСИМЫЕ БРЕНДЫ', 'MERCHWORK'];
   const row = items.map((t, i) => (
     <span key={i} className="flex items-center gap-6 sm:gap-10">
       <span className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight uppercase font-[family-name:var(--font-display)] whitespace-nowrap">
@@ -44,7 +45,6 @@ function StatsSection() {
   const stats = [
     { value: '4', label: 'Бренда' },
     { value: '30+', label: 'Товаров' },
-    { value: '100%', label: 'Оригинал' },
     { value: 'РФ', label: 'Доставка' },
   ];
 
@@ -56,7 +56,7 @@ function StatsSection() {
       transition={{ duration: 0.6 }}
       className="py-10 sm:py-16 px-3 sm:px-6"
     >
-      <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-8">
+      <div className="max-w-6xl mx-auto grid grid-cols-3 gap-3 sm:gap-8">
         {stats.map((s, i) => (
           <motion.div
             key={i}
@@ -335,7 +335,15 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
               <span className="text-xs sm:text-sm font-semibold text-foreground font-[family-name:var(--font-display)] line-clamp-1">
                 {brand.name}
               </span>
-              <span className="text-[10px] sm:text-xs text-muted-foreground line-clamp-2 leading-relaxed min-h-[2.5rem] sm:min-h-[2.25rem]">
+              <span
+                className={cn(
+                  'text-[10px] sm:text-xs text-muted-foreground leading-relaxed',
+                  'min-h-[2.5rem] sm:min-h-[2.25rem] max-h-[2.5rem] sm:max-h-[2.25rem] overflow-hidden',
+                  // Плавное исчезновение текста через градиент (вместо резкого обрыва/…)
+                  '[mask-image:linear-gradient(to_bottom,#000_65%,transparent_100%)]',
+                  '[-webkit-mask-image:linear-gradient(to_bottom,#000_65%,transparent_100%)]'
+                )}
+              >
                 {brand.description ?? '\u00A0'}
               </span>
             </Link>

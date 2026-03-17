@@ -104,17 +104,23 @@ export function CatalogPage() {
         <div className="flex items-center justify-between mb-4 sm:mb-6">
           <h1 className="text-xl sm:text-3xl font-bold font-[family-name:var(--font-display)]">Каталог</h1>
           <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1 border border-border rounded-lg p-1">
+            <div className="hidden sm:flex items-center gap-1 border border-border rounded-xl p-1">
               <button
                 onClick={() => setViewMode('list')}
-                className={cn('p-2 rounded transition-colors', viewMode === 'list' ? 'bg-muted' : 'hover:bg-muted/50')}
+                className={cn(
+                  'p-2 rounded-lg transition-colors',
+                  viewMode === 'list' ? 'bg-muted' : 'hover:bg-muted/50'
+                )}
                 title="Список"
               >
                 <List size={18} />
               </button>
               <button
                 onClick={() => setViewMode('grid')}
-                className={cn('p-2 rounded transition-colors', viewMode === 'grid' ? 'bg-muted' : 'hover:bg-muted/50')}
+                className={cn(
+                  'p-2 rounded-lg transition-colors',
+                  viewMode === 'grid' ? 'bg-muted' : 'hover:bg-muted/50'
+                )}
                 title="Сетка"
               >
                 <Grid3x3 size={18} />

@@ -17,6 +17,7 @@ export interface Brand {
   logo?: string;
   coverImage?: string;
   isVerified: boolean;
+  isActive?: boolean;
   socialLinks?: Record<string, string>;
   products?: Product[];
   _count?: { products: number };

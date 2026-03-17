@@ -16,6 +16,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { CartModule } from './modules/cart/cart.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
+import { MediaModule } from './modules/media/media.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { AddressesModule } from './modules/addresses/addresses.module';
     PaymentsModule,
     CartModule,
     AddressesModule,
+    MediaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

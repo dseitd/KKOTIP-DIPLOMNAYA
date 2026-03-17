@@ -3,7 +3,9 @@ import { motion } from 'framer-motion';
 import { ShoppingBag, MapPin, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
+import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
+import { ProgressiveImage } from '@/components/media/ProgressiveImage';
 import type { Product } from '@/types';
 
 interface ProductCardProps {
@@ -11,10 +13,19 @@ interface ProductCardProps {
   variant?: 'grid' | 'list';
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  hoodies: 'Худи',
+  tshirts: 'Футболки',
+  pants: 'Штаны',
+  outerwear: 'Верхняя одежда',
+  accessories: 'Аксессуары',
+};
+
 export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
   const brandSlug = product.brand?.slug ?? 'unknown';
   const navigate = useNavigate();
   const hasSecondImage = product.images.length > 1;
+  const categoryLabel = product.category ? (CATEGORY_LABELS[product.category] ?? product.category) : undefined;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -36,21 +47,31 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
           {/* Image container с swap на hover */}
           <div className="relative aspect-[4/5] overflow-hidden rounded-xl sm:rounded-2xl bg-muted">
             {/* Primary image */}
-            <img
-              src={product.images[0] ?? '/placeholder-product.webp'}
+            <ProgressiveImage
+              src={thumbUrl(product.images[0], { w: 420, q: 60 })}
+              placeholderSrc={blurPlaceholderUrl(product.images[0])}
+              fallbackSrc={product.images[0] ?? undefined}
               alt={product.name}
-              className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 ease-in-out ${
-                hasSecondImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
-              }`}
+              className={cn(
+                'absolute inset-0',
+                hasSecondImage ? 'group-hover:opacity-0' : 'group-hover:scale-105',
+                'transition-all duration-500 ease-in-out'
+              )}
+              imgClassName="transition-all duration-500 ease-in-out"
               loading="lazy"
+              fetchPriority="low"
             />
             {/* Secondary image (swap on hover) */}
             {hasSecondImage && (
-              <img
-                src={product.images[1]}
+              <ProgressiveImage
+                src={thumbUrl(product.images[1], { w: 420, q: 60 })}
+                placeholderSrc={blurPlaceholderUrl(product.images[1])}
+                fallbackSrc={product.images[1] ?? undefined}
                 alt={`${product.name} — вид 2`}
-                className="absolute inset-0 h-full w-full object-cover opacity-0 scale-[1.03] transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:scale-100"
+                className="absolute inset-0 opacity-0 scale-[1.03] transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:scale-100"
+                imgClassName="transition-all duration-500 ease-in-out"
                 loading="lazy"
+                fetchPriority="low"
               />
             )}
 
@@ -130,20 +151,30 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
         {/* Image с swap на hover */}
         <Link to={`/product/${brandSlug}/${product.slug}`} className="shrink-0">
           <div className="relative w-32 h-32 md:w-40 md:h-40 rounded-xl overflow-hidden bg-muted">
-            <img
-              src={product.images[0] ?? '/placeholder-product.webp'}
+            <ProgressiveImage
+              src={thumbUrl(product.images[0], { w: 320, q: 60 })}
+              placeholderSrc={blurPlaceholderUrl(product.images[0])}
+              fallbackSrc={product.images[0] ?? undefined}
               alt={product.name}
-              className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ease-in-out ${
-                hasSecondImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
-              }`}
+              className={cn(
+                'absolute inset-0',
+                hasSecondImage ? 'group-hover:opacity-0' : 'group-hover:scale-105',
+                'transition-all duration-500 ease-in-out'
+              )}
+              imgClassName="transition-all duration-500 ease-in-out"
               loading="lazy"
+              fetchPriority="low"
             />
             {hasSecondImage && (
-              <img
-                src={product.images[1]}
+              <ProgressiveImage
+                src={thumbUrl(product.images[1], { w: 320, q: 60 })}
+                placeholderSrc={blurPlaceholderUrl(product.images[1])}
+                fallbackSrc={product.images[1] ?? undefined}
                 alt={`${product.name} — вид 2`}
-                className="absolute inset-0 w-full h-full object-cover opacity-0 scale-[1.03] transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:scale-100"
+                className="absolute inset-0 opacity-0 scale-[1.03] transition-all duration-500 ease-in-out group-hover:opacity-100 group-hover:scale-100"
+                imgClassName="transition-all duration-500 ease-in-out"
                 loading="lazy"
+                fetchPriority="low"
               />
             )}
             {product.isLimited && (
@@ -173,7 +204,7 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
               <div className="flex flex-wrap items-center gap-2">
                 {product.category && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted border border-border text-[11px]">
-                    {product.category}
+                    {categoryLabel}
                   </span>
                 )}
                 {product.sizes?.length > 0 && (
@@ -187,15 +218,6 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
                   <MapPin size={10} className="shrink-0" />
                   {(product.brand as { city?: string } | undefined)?.city ?? 'Москва'}
                 </span>
-                {product.color && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted border border-border text-[11px]">
-                    <span
-                      className="h-3 w-3 rounded-full border border-black/10 dark:border-white/10 shrink-0"
-                      style={{ backgroundColor: product.color }}
-                    />
-                    {product.colorName ?? product.color}
-                  </span>
-                )}
               </div>
             </div>
           </div>

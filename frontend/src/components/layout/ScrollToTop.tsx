@@ -14,7 +14,7 @@ export function ScrollToTop() {
   useEffect(() => {
     // Always jump to top on route changes
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
-  }, [location.pathname, location.search]);
+  }, [location.pathname]);
 
   return null;
 }

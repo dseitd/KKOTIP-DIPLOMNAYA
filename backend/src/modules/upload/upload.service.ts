@@ -9,6 +9,7 @@ const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm', 'video/quicktime'];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? './uploads';
+const THUMBS_DIR = path.join(UPLOAD_DIR, 'thumbs');
 
 @Injectable()
 export class UploadService {
@@ -28,6 +29,7 @@ export class UploadService {
     this.simulateVirusScan(file.buffer);
 
     await fs.mkdir(UPLOAD_DIR, { recursive: true });
+    await fs.mkdir(THUMBS_DIR, { recursive: true });
 
     // GIF сохраняем как есть, чтобы не потерять анимацию
     if (file.mimetype === 'image/gif') {
@@ -45,11 +47,22 @@ export class UploadService {
 
     const filename = `${uuidv4()}.webp`;
     const uploadPath = path.join(UPLOAD_DIR, filename);
+    const thumbPath = path.join(THUMBS_DIR, filename);
 
-    await sharp(file.buffer)
-      .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 85 })
-      .toFile(uploadPath);
+    const pipeline = sharp(file.buffer).rotate();
+
+    await Promise.all([
+      pipeline
+        .clone()
+        .resize(1400, 1400, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toFile(uploadPath),
+      pipeline
+        .clone()
+        .resize(420, 420, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 65 })
+        .toFile(thumbPath),
+    ]);
 
     return `/uploads/${filename}`;
   }

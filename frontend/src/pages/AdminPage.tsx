@@ -7,16 +7,20 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { PageBuilder } from '@/components/editor/PageBuilder';
 import { useAuthStore } from '@/stores/auth.store';
-import { formatPrice } from '@/lib/utils';
+import { cn, formatPrice } from '@/lib/utils';
+import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
+import { ProgressiveImage } from '@/components/media/ProgressiveImage';
 import type { User, Brand, PageSection, SitePage } from '@/types';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 type Tab = 'stats' | 'users' | 'brands' | 'audit' | 'editor';
 
 export function AdminPage() {
+  const navigate = useNavigate();
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<Tab>('stats');
   const queryClient = useQueryClient();
+  const logout = useAuthStore((s) => s.logout);
 
   const { data: homePage } = useQuery({
     queryKey: ['admin-home-page'],
@@ -73,7 +77,19 @@ export function AdminPage() {
       animate={{ opacity: 1 }}
       className="mx-auto max-w-7xl px-4 py-8 lg:px-8"
     >
-      <h1 className="text-3xl font-bold mb-8">Админ-панель</h1>
+      <div className="flex items-center justify-between gap-3 mb-8">
+        <h1 className="text-3xl font-bold">Админ-панель</h1>
+        <Button
+          variant="outline"
+          className="h-9 px-3 text-sm"
+          onClick={async () => {
+            await logout();
+            navigate('/');
+          }}
+        >
+          Выйти
+        </Button>
+      </div>
 
       <div className="flex gap-2 mb-8 flex-wrap">
         {tabs.map((tab) => (
@@ -216,7 +232,7 @@ function UsersTab() {
           placeholder="Поиск по email…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-full max-w-xs rounded-md border border-border bg-background px-3 text-sm"
+          className="h-9 w-full sm:max-w-xs rounded-md border border-border bg-background px-3 text-sm"
         />
         {isFetching && (
           <span className="text-xs text-muted-foreground">Обновление списка…</span>
@@ -227,7 +243,7 @@ function UsersTab() {
           // В системе один главный админ: его нельзя заблокировать и сменить роль
           <div
             key={u.id}
-            className="flex items-center justify-between rounded-lg border border-border bg-card p-4 gap-4"
+            className="flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-lg border border-border bg-card p-4 gap-4"
           >
             <div className="min-w-0">
               <p className="font-medium truncate">{u.name || 'Без имени'}</p>
@@ -241,14 +257,14 @@ function UsersTab() {
                 </span>
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {u.role === 'ADMIN' ? (
                 <div className="h-9 px-3 inline-flex items-center rounded-md border border-border bg-muted text-xs text-muted-foreground">
                   Главный админ
                 </div>
               ) : (
                 <select
-                  className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                  className="h-9 rounded-md border border-border bg-background px-2 text-xs w-full sm:w-auto"
                   value={u.role}
                   onChange={(e) =>
                     setRole.mutate({ id: u.id, role: e.target.value as User['role'] })
@@ -263,6 +279,7 @@ function UsersTab() {
                 variant={u.isActive ? 'destructive' : 'default'}
                 disabled={u.role === 'ADMIN'}
                 onClick={() => toggle.mutate(u.id)}
+                className="h-8 px-3 text-xs w-full sm:w-auto"
               >
                 {u.isActive ? 'Заблокировать' : 'Разблокировать'}
               </Button>
@@ -270,7 +287,7 @@ function UsersTab() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="text-destructive hover:text-destructive"
+                  className="h-8 px-3 text-xs text-destructive hover:text-destructive w-full sm:w-auto"
                   onClick={() => {
                     if (
                       window.confirm(
@@ -293,65 +310,204 @@ function UsersTab() {
 }
 
 function BrandsTab() {
-  const { data: brands } = useQuery({
+  const [openBrandId, setOpenBrandId] = useState<string | null>(null);
+  const { data: brands, isLoading, isError, error } = useQuery({
     queryKey: ['admin-brands'],
-    queryFn: () => api.get<Brand[]>('/brands'),
+    queryFn: () => api.get<Brand[]>('/admin/brands'),
   });
   const queryClient = useQueryClient();
   const verify = useMutation({
     mutationFn: (id: string) => api.patch(`/admin/brands/${id}/verify`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-brands'] }),
   });
+  const toggleActive = useMutation({
+    mutationFn: (id: string) => api.patch(`/admin/brands/${id}/toggle-active`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
+      // Обновляем витрину
+      queryClient.invalidateQueries({ queryKey: ['brands'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['products'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['products', 'featured'], exact: false });
+    },
+  });
+
+  const { data: brandProducts, isFetching: productsFetching } = useQuery({
+    queryKey: ['admin-brand-products', openBrandId],
+    queryFn: () => api.get<Array<{ id: string; name: string; slug: string; images: string[]; price: number; stock: number; isActive: boolean; color?: string | null; colorName?: string | null }>>(
+      `/admin/brands/${openBrandId}/products`,
+    ),
+    enabled: !!openBrandId,
+  });
+
+  const toggleProductActive = useMutation({
+    mutationFn: (productId: string) => api.patch(`/admin/products/${productId}/toggle-active`),
+    onSuccess: (_res, productId) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-brand-products', openBrandId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
+      // Обновляем витрину
+      queryClient.invalidateQueries({ queryKey: ['products'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['products', 'featured'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['brands'], exact: false });
+    },
+  });
+
+  const deleteProduct = useMutation({
+    mutationFn: (productId: string) => api.delete(`/admin/products/${productId}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-brand-products', openBrandId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
+      queryClient.invalidateQueries({ queryKey: ['products'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['products', 'featured'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['brands'], exact: false });
+    },
+  });
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(`/admin/brands/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
       queryClient.invalidateQueries({ queryKey: ['admin-users'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['brands'], exact: false });
+      queryClient.invalidateQueries({ queryKey: ['products'], exact: false });
     },
   });
+
+  if (isLoading) {
+    return <p className="text-sm text-muted-foreground">Загрузка брендов…</p>;
+  }
+
+  if (isError) {
+    const msg =
+      error && typeof error === 'object' && 'message' in error
+        ? String((error as { message: string }).message)
+        : 'Не удалось загрузить бренды';
+    return <p className="text-sm text-destructive">{msg}</p>;
+  }
 
   return (
     <div className="space-y-3">
       {(brands ?? []).map((b) => (
-        <div
-          key={b.id}
-          className="flex items-center justify-between rounded-lg border border-border bg-card p-4"
-        >
-          <div>
-            <p className="font-medium">{b.name}</p>
-            <p className="text-sm text-muted-foreground">
-              <Link
-                to={`/brand/${b.slug}`}
-                className="text-primary hover:underline"
-                target="_blank"
-                rel="noreferrer"
+        <div key={b.id} className="rounded-lg border border-border bg-card">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 gap-3">
+            <div className="min-w-0">
+              <p className="font-medium truncate">{b.name}</p>
+              <p className="text-sm text-muted-foreground truncate">
+                <Link
+                  to={`/brand/${b.slug}`}
+                  className="text-primary hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  /{b.slug}
+                </Link>
+              </p>
+              {b.isActive === false && (
+                <p className="text-xs text-muted-foreground mt-1">Бренд скрыт (на витрине не показывается)</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {!b.isVerified && (
+                <Button size="sm" className="h-8 px-3 text-xs" onClick={() => verify.mutate(b.id)}>
+                  Верифицировать
+                </Button>
+              )}
+              {b.isVerified && (
+                <span className="text-xs text-primary font-medium">✓ Верифицирован</span>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-3 text-xs"
+                onClick={() => setOpenBrandId((prev) => (prev === b.id ? null : b.id))}
               >
-                /{b.slug}
-              </Link>
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {!b.isVerified && (
-              <Button size="sm" onClick={() => verify.mutate(b.id)}>
-                Верифицировать
+                {openBrandId === b.id ? 'Скрыть список' : 'Товары'}
               </Button>
-            )}
-            {b.isVerified && (
-              <span className="text-xs text-primary font-medium">✓ Верифицирован</span>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-destructive hover:text-destructive"
-              onClick={() => {
-                if (window.confirm('Удалить бренд? Владелец потеряет статус владельца.')) {
-                  remove.mutate(b.id);
-                }
-              }}
-            >
-              Удалить
-            </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 px-3 text-xs"
+                onClick={() => toggleActive.mutate(b.id)}
+              >
+                {b.isActive === false ? 'Показать бренд' : 'Скрыть бренд'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className={cn('h-8 px-3 text-xs text-destructive hover:text-destructive', 'sm:w-auto')}
+                onClick={() => {
+                  if (window.confirm('Удалить бренд? Владелец потеряет статус владельца.')) {
+                    remove.mutate(b.id);
+                  }
+                }}
+              >
+                Удалить
+              </Button>
+            </div>
           </div>
+
+          {openBrandId === b.id && (
+            <div className="border-t border-border p-4">
+              {productsFetching ? (
+                <p className="text-sm text-muted-foreground">Загрузка товаров…</p>
+              ) : (brandProducts?.length ?? 0) === 0 ? (
+                <p className="text-sm text-muted-foreground">Товаров нет</p>
+              ) : (
+                <div className="space-y-2">
+                  {brandProducts!.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="h-10 w-10 rounded-lg overflow-hidden bg-muted shrink-0 border border-border/60">
+                          <ProgressiveImage
+                            src={thumbUrl(p.images?.[0], { w: 96, q: 55 })}
+                            placeholderSrc={blurPlaceholderUrl(p.images?.[0])}
+                            fallbackSrc={p.images?.[0]}
+                            alt={p.name}
+                            className="h-full w-full"
+                            imgClassName="object-cover"
+                            loading="lazy"
+                            fetchPriority="low"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className={cn('text-sm font-medium truncate', p.isActive ? 'text-foreground' : 'text-muted-foreground')}>
+                            {p.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            /{p.slug} · {formatPrice(Number(p.price))} · остаток {p.stock}
+                            {(p.colorName || p.color) ? ` · ${p.colorName || p.color}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 w-full sm:w-auto">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-3 text-xs flex-1 sm:flex-none"
+                          onClick={() => toggleProductActive.mutate(p.id)}
+                        >
+                          {p.isActive ? 'Скрыть' : 'Показать'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-3 text-xs text-destructive hover:text-destructive flex-1 sm:flex-none"
+                          onClick={() => {
+                            if (window.confirm('Удалить товар? Это действие нельзя отменить.')) {
+                              deleteProduct.mutate(p.id);
+                            }
+                          }}
+                        >
+                          Удалить
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ))}
     </div>

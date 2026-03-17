@@ -1,13 +1,15 @@
-import { Link, useLocation } from 'react-router';
-import { Home, ShoppingBag, User } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { ChevronLeft, Home, ShoppingBag, User } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCartStore } from '@/stores/cart.store';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useFooterInView } from '@/contexts/footer-in-view.context';
+import { useProductActionBar } from '@/contexts/product-action-bar.context';
+import { useEffect } from 'react';
 
-function CatalogIcon({ size = 22, className }: { size?: number; className?: string }) {
+function CatalogIcon({ size = 24, className }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -18,7 +20,7 @@ function CatalogIcon({ size = 22, className }: { size?: number; className?: stri
       className={className}
     >
       <path
-        d="M4 6H9.5M4 10H9.5M4 14H9.5M4 18H9.5M14.5 6H20M14.5 10H20M14.5 14H20M14.5 18H20"
+        d="M18.5 18.5L21 21M4 6H20M4 12H8M4 18H8M11 15C11 16.0609 11.4214 17.0783 12.1716 17.8284C12.9217 18.5786 13.9391 19 15 19C16.0609 19 17.0783 18.5786 17.8284 17.8284C18.5786 17.0783 19 16.0609 19 15C19 13.9391 18.5786 12.9217 17.8284 12.1716C17.0783 11.4214 16.0609 11 15 11C13.9391 11 12.9217 11.4214 12.1716 12.1716C11.4214 12.9217 11 13.9391 11 15Z"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
@@ -65,10 +67,12 @@ function BrandsIcon({ size = 22, className }: { size?: number; className?: strin
 
 export function BottomNav() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const { totalQuantity: cartCount } = useCartStore();
   const { heroInView } = useHeroInView();
   const { footerInView } = useFooterInView();
+  const { state: productAction } = useProductActionBar();
 
   const profileLink = isAuthenticated
     ? user?.role === 'ADMIN'
@@ -92,10 +96,17 @@ export function BottomNav() {
     return null;
   }
 
+  /** На корзине, если есть товары — вместо BottomNav показываем checkout-bar из CartPage */
+  if (location.pathname === '/cart' && cartCount > 0) {
+    return null;
+  }
+
+  const isProductPage = location.pathname.startsWith('/product/');
+  const showProductAction = isProductPage && productAction.enabled;
+
   const mainItems = [
     { to: '/', label: 'Главная', icon: Home },
     { to: '/catalog', label: 'Каталог', icon: CatalogIcon },
-    { to: '/brands', label: 'Бренды', icon: BrandsIcon },
     { to: '/cart', label: 'Корзина', icon: ShoppingBag, showBadge: true },
     profileOrLogin,
   ];
@@ -106,7 +117,44 @@ export function BottomNav() {
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 8px)' }}
     >
       <div className="flex items-center justify-around h-14">
-        {footerInView ? (
+        {showProductAction ? (
+          <div className="w-full h-full flex items-center justify-between px-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) navigate(-1);
+                else navigate('/');
+              }}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-foreground"
+            >
+              <ChevronLeft size={20} />
+              <span>Назад</span>
+            </button>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={!productAction.canAdd && !productAction.inCart}
+                onClick={async () => {
+                  if (productAction.inCart) {
+                    navigate('/cart');
+                    return;
+                  }
+                  await productAction.onAddToCart?.();
+                }}
+                className={cn(
+                  'relative inline-flex items-center gap-2 rounded-xl px-4 h-10 font-bold text-sm transition-opacity',
+                  productAction.inCart || productAction.canAdd
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground opacity-60 cursor-not-allowed'
+                )}
+              >
+                <ShoppingBag size={18} />
+                <span>{productAction.inCart ? 'В корзине' : 'В корзину'}</span>
+              </button>
+            </div>
+          </div>
+        ) : footerInView ? (
           <div className="w-full h-full flex items-center justify-center">
             <span className="text-2xl font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
               MERCHWORK
@@ -134,7 +182,7 @@ export function BottomNav() {
                   )}
                 >
                   <span className="relative inline-flex">
-                    <Icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                    <Icon size={item.to === '/catalog' ? 26 : 22} strokeWidth={isActive ? 2.5 : 2} />
                     {badge && (
                       <motion.span
                         initial={{ scale: 0 }}

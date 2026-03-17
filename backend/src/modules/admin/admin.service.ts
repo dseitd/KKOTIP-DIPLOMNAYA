@@ -74,6 +74,81 @@ export class AdminService {
     });
   }
 
+  async getBrands() {
+    return this.prisma.brand.findMany({
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        isVerified: true,
+        isActive: true,
+        ownerId: true,
+        _count: { select: { products: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async toggleBrandActive(brandId: string) {
+    const brand = await this.prisma.brand.findUniqueOrThrow({
+      where: { id: brandId },
+      select: { id: true, isActive: true },
+    });
+    const next = !brand.isActive;
+    await this.prisma.$transaction([
+      this.prisma.brand.update({ where: { id: brandId }, data: { isActive: next } }),
+      this.prisma.product.updateMany({ where: { brandId }, data: { isActive: next } }),
+    ]);
+    return { id: brandId, isActive: next };
+  }
+
+  async getBrandProducts(brandId: string) {
+    // Админ видит все товары бренда, включая скрытые
+    return this.prisma.product.findMany({
+      where: { brandId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        images: true,
+        price: true,
+        stock: true,
+        isActive: true,
+        color: true,
+        colorName: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async toggleProductActive(productId: string) {
+    const p = await this.prisma.product.findUniqueOrThrow({
+      where: { id: productId },
+      select: { id: true, isActive: true, brandId: true },
+    });
+    const next = !p.isActive;
+    await this.prisma.product.update({
+      where: { id: productId },
+      data: { isActive: next },
+    });
+    return { id: productId, isActive: next, brandId: p.brandId };
+  }
+
+  async deleteProduct(productId: string) {
+    // Нельзя удалить товар, если он уже использовался в заказах (история должна сохраниться)
+    const anyOrderItem = await this.prisma.orderItem.findFirst({
+      where: { productId },
+      select: { id: true },
+    });
+    if (anyOrderItem) {
+      throw new ForbiddenException('Нельзя удалить товар, который есть в заказах');
+    }
+
+    // CartItem/Review имеют Cascade на product, удалятся автоматически
+    await this.prisma.product.delete({ where: { id: productId } });
+  }
+
   async deleteBrand(brandId: string) {
     const brand = await this.prisma.brand.findUniqueOrThrow({
       where: { id: brandId },

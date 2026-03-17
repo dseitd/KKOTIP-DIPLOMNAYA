@@ -72,7 +72,17 @@ async function request<T>(
   }
 
   if (res.status === 204) return undefined as T;
-  return res.json();
+
+  // Некоторые эндпоинты (например DELETE) могут возвращать 200/201 без тела ответа.
+  // В таком случае res.json() упадёт, поэтому аккуратно парсим.
+  const text = await res.text().catch(() => '');
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    // Если сервер вернул не-JSON (редко, но возможно) — отдаём как есть.
+    return text as unknown as T;
+  }
 }
 
 export const api = {
