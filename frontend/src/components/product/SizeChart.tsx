@@ -527,39 +527,32 @@ export function SizeChart({ category, selectedSize, customData }: SizeChartProps
         <h3 className="text-sm font-semibold mb-4">
           {customData ? 'Как снять мерки с изделия' : 'Как снять мерки'}
         </h3>
-        <div className="flex flex-col sm:flex-row gap-6">
-          {/* Diagram */}
-          <div className="shrink-0 flex items-start justify-center sm:justify-start sm:w-[200px]">
-            {isPants ? <PantsDiagram /> : isTshirt ? <TshirtDiagram /> : <HoodieDiagram />}
-          </div>
-
-          {/* Tips */}
-          {!customData && (
-            <div className="flex-1 space-y-4">
-              {tips.map((tip) => (
-                <div key={tip.title} className="flex gap-3">
-                  <div className="shrink-0 w-6 h-6 rounded-full border border-border flex items-center justify-center text-xs font-bold text-primary">
-                    {tip.num}
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold mb-0.5">{tip.title}</p>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{tip.desc}</p>
-                  </div>
+        {/* Tips (diagram removed) */}
+        {!customData && (
+          <div className="space-y-4">
+            {tips.map((tip) => (
+              <div key={tip.title} className="flex gap-3">
+                <div className="shrink-0 w-6 h-6 rounded-full border border-border flex items-center justify-center text-xs font-bold text-primary">
+                  {tip.num}
                 </div>
-              ))}
-            </div>
-          )}
-          {customData && (
-            <div className="flex-1 space-y-2">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Все значения в таблице — замеры готового изделия. Для точного выбора размера сравните с вещью, которая вам хорошо подходит.
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Обхват груди — горизонтально по наиболее выступающим точкам груди. Длина — от основания воротника по центру спины до низа.
-              </p>
-            </div>
-          )}
-        </div>
+                <div>
+                  <p className="text-xs font-semibold mb-0.5">{tip.title}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{tip.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {customData && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Все значения в таблице — замеры готового изделия. Для точного выбора размера сравните с вещью, которая вам хорошо подходит.
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Обхват груди — горизонтально по наиболее выступающим точкам груди. Длина — от основания воротника по центру спины до низа.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -567,3 +560,5 @@ export function SizeChart({ category, selectedSize, customData }: SizeChartProps
 
 // suppress unused colour vars warning
 void C; void M; void B; void P; void G;
+// suppress unused diagram warning (diagram removed from UI)
+void HoodieDiagram; void TshirtDiagram; void PantsDiagram;

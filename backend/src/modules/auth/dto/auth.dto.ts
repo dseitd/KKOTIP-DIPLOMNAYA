@@ -1,6 +1,7 @@
 import {
   IsEmail,
   IsString,
+  IsOptional,
   MinLength,
   MaxLength,
   Matches,
@@ -32,6 +33,13 @@ export class LoginDto {
   @IsString()
   @MinLength(1)
   password!: string;
+
+  // Extra PIN for ADMIN login only (validated in service)
+  @IsOptional()
+  @IsString()
+  @MinLength(5)
+  @MaxLength(5)
+  pin?: string;
 }
 
 export class RefreshTokenDto {

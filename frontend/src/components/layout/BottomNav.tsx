@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useFooterInView } from '@/contexts/footer-in-view.context';
 import { useProductActionBar } from '@/contexts/product-action-bar.context';
+import { useSiteStore } from '@/stores/site.store';
 
 function CatalogIcon({ size = 24, className }: { size?: number; className?: string }) {
   return (
@@ -31,6 +32,7 @@ function CatalogIcon({ size = 24, className }: { size?: number; className?: stri
 
 
 export function BottomNav() {
+  const siteName = useSiteStore((s) => s.siteName);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
@@ -122,7 +124,7 @@ export function BottomNav() {
         ) : footerInView ? (
           <div className="w-full h-full flex items-center justify-center">
             <span className="text-2xl font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
-              MERCHWORK
+              {siteName}
             </span>
           </div>
         ) : (

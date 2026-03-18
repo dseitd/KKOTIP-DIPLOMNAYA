@@ -1,3 +1,5 @@
+import { getDeviceFingerprint } from './deviceFingerprint';
+
 const API_BASE = '/api/v1';
 
 class ApiError extends Error {
@@ -39,14 +41,13 @@ async function request<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
+  const fingerprint = getDeviceFingerprint();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   };
-
-  if (accessToken) {
-    headers['Authorization'] = `Bearer ${accessToken}`;
-  }
+  if (fingerprint) headers['X-Device-Fingerprint'] = fingerprint;
+  if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
 
   let res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
@@ -98,6 +99,8 @@ export const api = {
     const formData = new FormData();
     formData.append('file', file);
     const headers: Record<string, string> = {};
+    const fp = getDeviceFingerprint();
+    if (fp) headers['X-Device-Fingerprint'] = fp;
     if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
     
     let res = await fetch(`${API_BASE}${url}`, {

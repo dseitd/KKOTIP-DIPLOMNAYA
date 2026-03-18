@@ -202,6 +202,19 @@ export class ProductsService {
     const maxAttempts = 10;
     while (attempts < maxAttempts) {
       try {
+        const normalizedSizeStocks =
+          dto.sizeStocks && typeof dto.sizeStocks === 'object'
+            ? Object.fromEntries(
+                Object.entries(dto.sizeStocks)
+                  .filter(([k, v]) => dto.sizes.includes(k))
+                  .map(([k, v]) => [k, Math.max(0, Math.floor(Number(v) || 0))]),
+              )
+            : {};
+        const computedStock =
+          Object.keys(normalizedSizeStocks).length > 0
+            ? Object.values(normalizedSizeStocks).reduce((s, n) => s + n, 0)
+            : dto.stock;
+
         const product = await this.prisma.product.create({
           data: {
             name: dto.name,
@@ -218,7 +231,8 @@ export class ProductsService {
             colorName: dto.colorName,
             category: dto.category,
             tags: dto.tags ?? [],
-            stock: dto.stock,
+            stock: computedStock,
+            sizeStocks: normalizedSizeStocks as unknown as object,
             totalEdition: dto.totalEdition,
             isLimited: dto.isLimited ?? false,
           },
@@ -282,21 +296,65 @@ export class ProductsService {
     if (dto.category !== undefined) data.category = dto.category;
     if (dto.tags !== undefined) data.tags = dto.tags;
     if (dto.stock != null) data.stock = dto.stock;
+    if (dto.sizeStocks !== undefined) {
+      const baseSizes = (dto.sizes ?? (existing.sizes as unknown as string[])) ?? [];
+      const normalizedSizeStocks =
+        dto.sizeStocks && typeof dto.sizeStocks === 'object'
+          ? Object.fromEntries(
+              Object.entries(dto.sizeStocks)
+                .filter(([k]) => baseSizes.includes(k))
+                .map(([k, v]) => [k, Math.max(0, Math.floor(Number(v) || 0))]),
+            )
+          : {};
+      (data as Record<string, unknown>).sizeStocks = normalizedSizeStocks as unknown as object;
+      (data as Record<string, unknown>).stock = Object.values(normalizedSizeStocks).reduce((s, n) => s + n, 0);
+    }
     if (dto.totalEdition !== undefined) data.totalEdition = dto.totalEdition;
     if (dto.isLimited !== undefined) data.isLimited = dto.isLimited;
     if (dto.sizeChartData !== undefined) data.sizeChartData = dto.sizeChartData ?? null;
 
-    if (dto.name != null) {
-      data.slug = slugify(dto.name) || existing.slug;
+    // If name changes, we also update slug (must remain unique per brand)
+    const baseSlug = dto.name != null ? (slugify(dto.name) || existing.slug) : existing.slug;
+
+    const attemptUpdate = async (slugAttempt?: string) => {
+      const updateData = { ...data } as Record<string, unknown>;
+      if (dto.name != null) updateData.slug = slugAttempt ?? baseSlug;
+      return this.prisma.product.update({
+        where: { id },
+        data: updateData as object,
+        include: {
+          brand: { select: { id: true, slug: true, name: true } },
+        },
+      });
+    };
+
+    if (dto.name == null) {
+      return attemptUpdate();
     }
 
-    return this.prisma.product.update({
-      where: { id },
-      data: data as object,
-      include: {
-        brand: { select: { id: true, slug: true, name: true } },
-      },
-    });
+    let attempts = 0;
+    const maxAttempts = 10;
+    while (attempts < maxAttempts) {
+      try {
+        const slugAttempt = attempts === 0 ? baseSlug : `${baseSlug}-${attempts}`;
+        return await attemptUpdate(slugAttempt);
+      } catch (err: unknown) {
+        const isUniqueViolation =
+          err &&
+          typeof err === 'object' &&
+          'code' in err &&
+          (err as { code: string }).code === 'P2002';
+        if (isUniqueViolation) {
+          attempts++;
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw new ConflictException(
+      'Could not generate unique slug. Try a different product name.',
+    );
   }
 
   async delete(id: string, ownerId: string) {

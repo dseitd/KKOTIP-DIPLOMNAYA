@@ -2,8 +2,10 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SupportDialog } from '@/components/support/SupportDialog';
+import { useSiteStore } from '@/stores/site.store';
 
 export function AboutPage() {
+  const siteName = useSiteStore((s) => s.siteName);
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -19,7 +21,7 @@ export function AboutPage() {
             </h1>
             <div className="mt-3 text-sm sm:text-base text-muted-foreground max-w-3xl space-y-3">
               <p>
-                <span className="text-foreground/90 font-semibold">MERCHWORK</span> — маркетплейс мерча и малотиражной одежды от
+                <span className="text-foreground/90 font-semibold">{siteName}</span> — маркетплейс мерча и малотиражной одежды от
                 независимых брендов и артистов. Мы собираем дропы, лимитированные коллекции и эксклюзивные позиции в одном месте,
                 чтобы покупателю было проще находить “своё”, а бренду — быстрее расти.
               </p>
@@ -30,7 +32,7 @@ export function AboutPage() {
         {/* Short, user-facing info (no cards) */}
         <div className="max-w-3xl text-sm sm:text-base text-muted-foreground space-y-4">
           <p>
-            MERCHWORK помогает покупателям быстро находить мерч и лимитированные дропы от независимых брендов, а брендам — иметь
+            {siteName} помогает покупателям быстро находить мерч и лимитированные дропы от независимых брендов, а брендам — иметь
             аккуратную витрину и удобный путь до покупки.
           </p>
           <p className="text-xs sm:text-sm text-muted-foreground">

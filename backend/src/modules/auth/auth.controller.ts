@@ -22,9 +22,12 @@ export class AuthController {
   @Post('register')
   async register(
     @Body() dto: RegisterDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const tokens = await this.auth.register(dto);
+    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const userAgent = req.headers['user-agent'];
+    const tokens = await this.auth.register(dto, { ip, userAgent });
     this.setRefreshCookie(res, tokens.refreshToken);
     return {
       accessToken: tokens.accessToken,
@@ -42,7 +45,8 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
-    const tokens = await this.auth.login(dto, ip);
+    const userAgent = req.headers['user-agent'];
+    const tokens = await this.auth.login(dto, ip, userAgent);
     this.setRefreshCookie(res, tokens.refreshToken);
     return {
       accessToken: tokens.accessToken,

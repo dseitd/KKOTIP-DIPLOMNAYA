@@ -2,9 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { PageBuilder } from '@/components/editor/PageBuilder';
 import type { PageSection, SitePage } from '@/types';
+import { useSiteStore } from '@/stores/site.store';
 
 export function AdminEditorPage() {
   const queryClient = useQueryClient();
+  const siteName = useSiteStore((s) => s.siteName);
 
   const { data: homePage } = useQuery({
     queryKey: ['admin-home-page'],
@@ -26,7 +28,7 @@ export function AdminEditorPage() {
       <PageBuilder
         sections={homePage?.sections ?? []}
         onSave={(sections) => saveHomePage.mutateAsync(sections)}
-        title="Главная страница MERCHWORK"
+        title={`Главная страница ${siteName}`}
       />
     </div>
   );

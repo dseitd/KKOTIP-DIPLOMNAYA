@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSiteStore } from '@/stores/site.store';
 import { useBottomNavVisible } from '@/hooks/useBottomNavVisible';
 
 // BottomNav height (56px) + min safe-area (8px) + gap (10px)
@@ -30,6 +31,7 @@ function isInStandaloneMode() {
 const DISMISS_KEY = 'pwa_install_banner_dismissed_v1';
 
 export function InstallBanner({ className }: { className?: string }) {
+  const siteName = useSiteStore((s) => s.siteName);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
 
@@ -102,7 +104,7 @@ export function InstallBanner({ className }: { className?: string }) {
       >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-foreground">Добавить MERCHWORK на главный экран</p>
+          <p className="text-sm font-semibold text-foreground">Добавить {siteName} на главный экран</p>
           {deferred ? (
             <p className="text-xs text-muted-foreground mt-0.5">
               Открой как приложение — быстрее и удобнее.

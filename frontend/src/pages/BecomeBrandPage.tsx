@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
+import { useSiteStore } from '@/stores/site.store';
 
 export function BecomeBrandPage() {
+  const siteName = useSiteStore((s) => s.siteName);
   const email = 'brand@merchwork.ru';
 
   return (
@@ -17,7 +19,7 @@ export function BecomeBrandPage() {
           Стать брендом
         </h1>
         <p className="mt-3 text-sm sm:text-base text-muted-foreground">
-          Напишите нам на почту от лица бренда — мы свяжемся с вами и поможем подключиться к MERCHWORK.
+          Напишите нам на почту от лица бренда — мы свяжемся с вами и поможем подключиться к {siteName}.
         </p>
 
         <div className="mt-6 w-full rounded-xl border border-border bg-muted/20 px-4 py-3 flex items-center gap-3">

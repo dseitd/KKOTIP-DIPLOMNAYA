@@ -26,7 +26,6 @@ import {
   Settings,
   Shield,
   Star,
-  Palette,
 } from 'lucide-react';
 
 interface SearchProduct {
@@ -65,7 +64,6 @@ const ADMIN_LINKS = [
   { to: '/admin/orders', label: 'Заказы (Адм)', icon: ShoppingCart },
   { to: '/admin/reviews', label: 'Отзывы (Адм)', icon: Star },
   { to: '/admin/audit', label: 'Аудит (Адм)', icon: Shield },
-  { to: '/admin/editor', label: 'Конструктор страниц', icon: Palette },
   { to: '/admin/settings', label: 'Настройки (Адм)', icon: Settings },
 ];
 

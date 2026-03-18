@@ -17,15 +17,21 @@ export class MediaController {
   ) {
     const width = Number(w || 320);
     const quality = Number(q || 60);
-    const { buffer, contentType } = await this.media.getResizedImage({
-      url,
-      width,
-      quality,
-    });
+    try {
+      const { buffer, contentType } = await this.media.getResizedImage({
+        url,
+        width,
+        quality,
+      });
 
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, immutable');
-    res.status(200).send(buffer);
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400, immutable');
+      res.status(200).send(buffer);
+    } catch {
+      // Do not crash the app for broken remote images
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(404).end();
+    }
   }
 }
 

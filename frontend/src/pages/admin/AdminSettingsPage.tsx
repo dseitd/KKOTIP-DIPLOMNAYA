@@ -1,13 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Settings, Globe, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useSiteStore } from '@/stores/site.store';
 
 export function AdminSettingsPage() {
-  const [platformName, setPlatformName] = useState('MERCHWORK');
+  const { siteName, setSiteName } = useSiteStore();
+  const [platformName, setPlatformName] = useState(siteName);
   const [platformDescription, setPlatformDescription] = useState('Маркетплейс российского стритвира');
+
+  // Если имя поменялось извне (или после reload) — синхронизируем поле.
+  useEffect(() => {
+    setPlatformName(siteName);
+  }, [siteName]);
 
   return (
     <div className="space-y-6">
@@ -27,7 +34,15 @@ export function AdminSettingsPage() {
           <CardContent className="space-y-4">
             <div>
               <label className="text-sm font-medium mb-1.5 block">Название платформы</label>
-              <Input value={platformName} onChange={(e) => setPlatformName(e.target.value)} />
+              <Input
+                value={platformName}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setPlatformName(next);
+                  // Live update: сразу меняем название в хедере/футере/сайдбаре
+                  setSiteName(next);
+                }}
+              />
             </div>
             <div>
               <label className="text-sm font-medium mb-1.5 block">Описание</label>
@@ -37,7 +52,14 @@ export function AdminSettingsPage() {
                 className="w-full min-h-[80px] rounded-lg border border-border bg-background px-3 py-2 text-sm"
               />
             </div>
-            <Button onClick={() => toast.success('Настройки сохранены')}>Сохранить</Button>
+            <Button
+              onClick={() => {
+                setSiteName(platformName);
+                toast.success('Настройки сохранены');
+              }}
+            >
+              Сохранить
+            </Button>
           </CardContent>
         </Card>
 

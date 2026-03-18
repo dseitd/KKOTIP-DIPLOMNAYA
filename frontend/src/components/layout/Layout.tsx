@@ -12,10 +12,21 @@ import { ScrollToTop } from './ScrollToTop';
 import { InstallBanner } from '@/components/pwa/InstallBanner';
 import { CommandPalette } from '@/components/CommandPalette';
 import { CookieBanner } from '@/components/CookieBanner';
+import { AuditPageViewTracker } from '@/components/audit/AuditPageViewTracker';
 
 export function Layout() {
   const location = useLocation();
-  const noPageScrollRoutes = new Set(['/cart', '/login', '/register', '/forgot-password']);
+  return (
+    <>
+      <AuditPageViewTracker />
+      <LayoutInner location={location} noPageScrollRoutes={noPageScrollRoutes} />
+    </>
+  );
+}
+
+const noPageScrollRoutes = new Set(['/cart', '/login', '/register', '/forgot-password']);
+
+function LayoutInner({ location, noPageScrollRoutes }: { location: ReturnType<typeof useLocation>; noPageScrollRoutes: Set<string> }) {
   const noPageScroll = noPageScrollRoutes.has(location.pathname);
   const [isMobileOrTablet, setIsMobileOrTablet] = useState(false);
   const prevOverflowRef = useRef<{ html: string; body: string } | null>(null);

@@ -50,12 +50,13 @@ export function BrandsPage() {
             >
               <Link to={`/brand/${brand.slug}`}>
                 <Card className="h-full border-border bg-card hover:border-primary/50 transition-colors overflow-hidden">
-                  <div className="aspect-[16/10] sm:aspect-video bg-muted flex items-center justify-center p-3 sm:p-6">
+                  <div className="aspect-[16/10] sm:aspect-video bg-muted flex items-center justify-center p-3 sm:p-6 min-h-0">
                     {brand.logo ? (
                       <img
                         src={brand.logo}
                         alt={brand.name}
-                        className="max-h-14 sm:max-h-24 max-w-full object-contain"
+                        className="max-h-14 sm:max-h-24 max-w-full w-auto h-auto object-contain object-center [image-rendering:auto]"
+                        decoding="async"
                       />
                     ) : (
                       <span className="text-2xl sm:text-4xl font-bold text-foreground">

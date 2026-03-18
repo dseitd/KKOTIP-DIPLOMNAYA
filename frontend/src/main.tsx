@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/contexts/theme.context';
 import { Layout } from '@/components/layout/Layout';
 import { HomePage } from '@/pages/HomePage';
 import { useAuthStore } from '@/stores/auth.store';
+import { useSiteStore } from '@/stores/site.store';
 import '@/styles/globals.css';
 
 // Lazy-loaded public pages
@@ -142,6 +143,7 @@ const router = createBrowserRouter([
 
 function App() {
   const refreshAuth = useAuthStore((s) => s.refreshAuth);
+  const siteName = useSiteStore((s) => s.siteName);
 
   useEffect(() => {
     document.getElementById('app-splash')?.remove();
@@ -150,6 +152,22 @@ function App() {
   useEffect(() => {
     refreshAuth();
   }, [refreshAuth]);
+
+  // Ensure site name is hydrated and stays in sync across tabs.
+  useEffect(() => {
+    useSiteStore.persist.rehydrate();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'merchwork_site') {
+        useSiteStore.persist.rehydrate();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
+    if (siteName) document.title = siteName;
+  }, [siteName]);
 
   return (
     <ThemeProvider>

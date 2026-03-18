@@ -370,11 +370,7 @@ export function ProductPage() {
   const videos = product.videos ?? [];
   const allMedia = [...images, ...videos];
   const sizes = product.sizes ?? [];
-  const madeToOrderSizes = new Set(
-    (product.tags ?? [])
-      .filter((t) => typeof t === 'string' && t.startsWith('mto:'))
-      .map((t) => t.slice('mto:'.length))
-  );
+  // mto:* tags are no longer used for shipping/stock logic (sizeStocks drives it)
   const relatedProducts = related?.items?.filter((p) => p.id !== product.id).slice(0, 4) ?? [];
 
   return (
@@ -604,9 +600,6 @@ export function ProductPage() {
                 ⚡ Последние {product.stock} {product.stock === 1 ? 'штука' : 'штуки'} — успейте купить!
               </p>
             )}
-            {product.stock === 0 && (
-              <p className="mt-2 text-sm font-medium text-destructive">Нет в наличии</p>
-            )}
             {product.stock > 5 && (
               <p className="mt-2 text-xs text-emerald-500 font-medium">● В наличии</p>
             )}
@@ -667,9 +660,10 @@ export function ProductPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {sizes.map((s) => {
-                    const isMto = madeToOrderSizes.has(s);
+                    const sizeStocks = (product.sizeStocks ?? {}) as Record<string, number>;
+                    const qty = Number(sizeStocks[s] ?? 0);
                     const isSelected = size === s;
-                    const dotColor = isMto ? 'bg-orange-400' : 'bg-emerald-400';
+                    const dotColor = qty > 0 ? 'bg-emerald-400' : 'bg-orange-400';
                     return (
                       <button
                         key={s}
@@ -691,7 +685,7 @@ export function ProductPage() {
                             ? 'bg-foreground text-background border-foreground'
                             : 'bg-background/5 text-foreground/90 border-border/40 hover:border-border/70'
                         )}
-                        aria-label={`Размер ${s}${isMto ? ', изготовление до 7 рабочих дней' : ', в наличии'} `}
+                        aria-label={`Размер ${s}${qty > 0 ? ', в наличии' : ', под заказ'} `}
                       >
                         {/* status dot */}
                         <span
@@ -707,34 +701,42 @@ export function ProductPage() {
                   })}
                 </div>
 
-                {/* Single status bar (like reference) */}
-                {(() => {
-                  const activeSize = size ?? sizes[0] ?? null;
-                  if (!activeSize) return null;
-                  const isMto = madeToOrderSizes.has(activeSize);
-                  return (
-                    <div
-                      className={cn(
-                        'mt-3 xl:mt-2 w-full rounded-xl border px-4 py-3 text-sm',
-                        'flex items-center gap-3',
-                        isMto
-                          ? 'border-white/10 bg-white/5 text-foreground/80'
-                          : 'border-white/10 bg-white/5 text-foreground/80'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'h-2.5 w-2.5 rounded-full',
-                          isMto ? 'bg-orange-400' : 'bg-emerald-400'
-                        )}
-                        aria-hidden="true"
-                      />
-                      {isMto
-                        ? 'Изготовление: отправка до 7 рабочих дней'
-                        : 'В наличии: отправка в течение 2 рабочих дней'}
-                    </div>
-                  );
-                })()}
+                {/* Shipping status bar (desktop: directly under sizes) */}
+                <div className="hidden md:block">
+                  <div className="mt-3 xl:mt-2 w-full rounded-xl border px-4 py-3 text-sm flex items-center gap-3 border-white/10 bg-white/5 text-foreground/80">
+                    {(() => {
+                      const sizeStocks = (product.sizeStocks ?? {}) as Record<string, number>;
+                      if (!size) {
+                        return (
+                          <>
+                            <span
+                              className={cn('h-2.5 w-2.5 rounded-full', 'bg-muted-foreground/50')}
+                              aria-hidden="true"
+                            />
+                            {'Выберите размер, чтобы увидеть срок отправки'}
+                          </>
+                        );
+                      }
+
+                      const selectedQty = Number(sizeStocks[size] ?? 0);
+                      const inStock = selectedQty > 0;
+                      return (
+                        <>
+                          <span
+                            className={cn(
+                              'h-2.5 w-2.5 rounded-full',
+                              inStock ? 'bg-emerald-400' : 'bg-orange-400',
+                            )}
+                            aria-hidden="true"
+                          />
+                          {inStock
+                            ? 'В наличии: отправка в течение 2 рабочих дней'
+                            : 'Под заказ: изготовление и отправка до 7 рабочих дней'}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -811,6 +813,45 @@ export function ProductPage() {
             </div>
           </div>
         </div>
+
+        {/* Shipping status bar (mobile: below grid) */}
+        {sizes.length > 0 && (
+          <div className="md:hidden mt-6 w-full max-w-[360px]">
+            <div className="mt-3 w-full rounded-xl border px-4 py-3 text-sm flex items-center gap-3 border-white/10 bg-white/5 text-foreground/80">
+              {(() => {
+                const sizeStocks = (product.sizeStocks ?? {}) as Record<string, number>;
+                if (!size) {
+                  return (
+                    <>
+                      <span
+                        className={cn('h-2.5 w-2.5 rounded-full', 'bg-muted-foreground/50')}
+                        aria-hidden="true"
+                      />
+                      {'Выберите размер, чтобы увидеть срок отправки'}
+                    </>
+                  );
+                }
+
+                const selectedQty = Number(sizeStocks[size] ?? 0);
+                const inStock = selectedQty > 0;
+                return (
+                  <>
+                    <span
+                      className={cn(
+                        'h-2.5 w-2.5 rounded-full',
+                        inStock ? 'bg-emerald-400' : 'bg-orange-400',
+                      )}
+                      aria-hidden="true"
+                    />
+                    {inStock
+                      ? 'В наличии: отправка в течение 2 рабочих дней'
+                      : 'Под заказ: изготовление и отправка до 7 рабочих дней'}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        )}
 
         {/* Описание — отдельная секция под блоком товара */}
         {product.description && (

@@ -6,6 +6,7 @@ import { AreaChartWidget } from '@/components/charts/AreaChartWidget';
 import { BarChartWidget } from '@/components/charts/BarChartWidget';
 import { DonutChartWidget } from '@/components/charts/DonutChartWidget';
 import { Users, Package, ShoppingCart, Banknote, Store } from 'lucide-react';
+import { useSiteStore } from '@/stores/site.store';
 
 interface AdminStats {
   users: number;
@@ -31,6 +32,7 @@ interface AnalyticsOverview {
 }
 
 export function AdminOverviewPage() {
+  const siteName = useSiteStore((s) => s.siteName);
   const { data: stats } = useQuery({
     queryKey: ['admin-stats'],
     queryFn: () => api.get<AdminStats>('/admin/stats'),
@@ -93,7 +95,7 @@ export function AdminOverviewPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Обзор платформы</h1>
-        <p className="text-sm text-muted-foreground mt-1">Статистика и аналитика MERCHWORK</p>
+        <p className="text-sm text-muted-foreground mt-1">Статистика и аналитика {siteName}</p>
       </div>
 
       {/* KPI Cards */}

@@ -19,7 +19,7 @@ export function AreaChartWidget({
   data,
   title,
   height = 280,
-  color = 'hsl(var(--foreground))',
+  color = 'var(--color-primary)',
   formatValue = (v) => String(v),
   className,
 }: AreaChartWidgetProps) {
@@ -34,15 +34,15 @@ export function AreaChartWidget({
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" strokeOpacity={0.8} vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+            tick={{ fontSize: 11, fill: 'var(--color-muted-foreground)' }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+            tick={{ fontSize: 11, fill: 'var(--color-muted-foreground)' }}
             axisLine={false}
             tickLine={false}
             tickFormatter={formatValue}
@@ -50,13 +50,14 @@ export function AreaChartWidget({
           />
           <Tooltip
             contentStyle={{
-              background: 'hsl(var(--card))',
-              border: '1px solid hsl(var(--border))',
+              background: 'var(--color-card)',
+              border: '1px solid var(--color-border)',
               borderRadius: 8,
               fontSize: 12,
-              boxShadow: '0 8px 32px -8px rgba(0,0,0,0.4)',
+              color: 'var(--color-card-foreground)',
+              boxShadow: '0 8px 32px -8px rgba(0,0,0,0.25)',
             }}
-            labelStyle={{ color: 'hsl(var(--muted-foreground))', fontSize: 11 }}
+            labelStyle={{ color: 'var(--color-muted-foreground)', fontSize: 11 }}
             formatter={(value) => [formatValue(Number(value)), '']}
           />
           <Area

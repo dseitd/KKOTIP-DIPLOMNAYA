@@ -2,13 +2,14 @@ import { Outlet, Navigate } from 'react-router';
 import { useAuthStore } from '@/stores/auth.store';
 import { DashboardSidebar, type NavItem } from '@/components/dashboard/DashboardSidebar';
 import { CommandPalette } from '@/components/CommandPalette';
+import { AuditPageViewTracker } from '@/components/audit/AuditPageViewTracker';
+import { useSiteStore } from '@/stores/site.store';
 import {
   LayoutDashboard,
   Users,
   Package,
   ShoppingCart,
   Shield,
-  Palette,
   Star,
   Settings,
 } from 'lucide-react';
@@ -20,12 +21,12 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/admin/orders', label: 'Заказы', icon: ShoppingCart },
   { to: '/admin/reviews', label: 'Отзывы', icon: Star },
   { to: '/admin/audit', label: 'Аудит', icon: Shield },
-  { to: '/admin/editor', label: 'Конструктор', icon: Palette },
   { to: '/admin/settings', label: 'Настройки', icon: Settings },
 ];
 
 export function AdminLayout() {
   const { user, isLoading } = useAuthStore();
+  const siteName = useSiteStore((s) => s.siteName);
 
   if (isLoading) {
     return (
@@ -41,8 +42,9 @@ export function AdminLayout() {
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
+      <AuditPageViewTracker />
       <DashboardSidebar
-        title="MERCHWORK"
+        title={siteName}
         subtitle="Админ-панель"
         navItems={NAV_ITEMS}
       />

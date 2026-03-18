@@ -7,7 +7,7 @@ interface AuthState {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, pin?: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   fetchProfile: () => Promise<void>;
@@ -19,8 +19,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isLoading: true,
   isAuthenticated: false,
 
-  login: async (email, password) => {
-    const tokens = await api.post<AuthTokens>('/auth/login', { email, password });
+  login: async (email, password, pin) => {
+    const tokens = await api.post<AuthTokens>('/auth/login', { email, password, pin: pin?.trim() || undefined });
     setAccessToken(tokens.accessToken);
     await get().fetchProfile();
   },

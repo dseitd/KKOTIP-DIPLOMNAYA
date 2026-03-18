@@ -9,6 +9,7 @@ import { useTheme } from '@/contexts/theme.context';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import { cn } from '@/lib/utils';
 import { ProductSearch } from '@/components/search/ProductSearch';
+import { useSiteStore } from '@/stores/site.store';
 
 export function Header() {
   const { user, isAuthenticated, logout } = useAuthStore();
@@ -18,6 +19,7 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const siteName = useSiteStore((s) => s.siteName);
 
   /** На главной в герое на мобиле — верхнюю панель скрываем полностью */
   const isHomeHeroMobile = location.pathname === '/' && heroInView;
@@ -51,7 +53,7 @@ export function Header() {
               >
                 <Link to="/">
                   <span className="text-sm font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
-                    MERCHWORK
+                    {siteName}
                   </span>
                 </Link>
               </motion.div>
@@ -86,7 +88,7 @@ export function Header() {
 
             <Link to="/" className="flex items-center gap-2 shrink-0 whitespace-nowrap">
               <span className="text-xl font-black tracking-tighter text-foreground font-[family-name:var(--font-display)]">
-                MERCHWORK
+                {siteName}
               </span>
             </Link>
 

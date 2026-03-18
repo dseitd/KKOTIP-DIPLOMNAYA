@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { cn, formatPrice } from '@/lib/utils';
 import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
 import { ProgressiveImage } from '@/components/media/ProgressiveImage';
+import { useSiteStore } from '@/stores/site.store';
 import type { User, Brand, PageSection, SitePage } from '@/types';
 import { Link, useNavigate } from 'react-router';
 
@@ -18,6 +19,7 @@ type Tab = 'stats' | 'users' | 'brands' | 'support' | 'audit' | 'editor';
 export function AdminPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const siteName = useSiteStore((s) => s.siteName);
   const [activeTab, setActiveTab] = useState<Tab>('stats');
   const queryClient = useQueryClient();
   const logout = useAuthStore((s) => s.logout);
@@ -66,7 +68,7 @@ export function AdminPage() {
         <PageBuilder
           sections={homePage?.sections ?? []}
           onSave={(sections) => saveHomePage.mutateAsync(sections)}
-          title="Главная страница MERCHWORK"
+          title={`Главная страница ${siteName}`}
         />
       </div>
     );

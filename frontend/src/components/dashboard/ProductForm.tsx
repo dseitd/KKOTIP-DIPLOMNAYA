@@ -35,6 +35,7 @@ export interface ProductFormData {
   category?: string;
   tags: string[];
   stock: number;
+  sizeStocks?: Record<string, number>;
   totalEdition?: number;
   isLimited: boolean;
   sizeChartData?: SizeChartData | null;
@@ -56,6 +57,7 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     category: product?.category ?? '',
     tags: product?.tags ?? [],
     stock: product?.stock ?? 0,
+    sizeStocks: (product as Product | undefined)?.sizeStocks ?? {},
     totalEdition: product?.totalEdition ?? undefined,
     isLimited: product?.isLimited ?? false,
     sizeChartData: product?.sizeChartData ?? null,
@@ -81,7 +83,37 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await onSubmit(formData);
+      const cleaned: ProductFormData = {
+        ...formData,
+        // keep arrays clean
+        images: (formData.images ?? []).filter(Boolean),
+        videos: (formData.videos ?? []).filter(Boolean),
+        sizes: (formData.sizes ?? []).filter(Boolean),
+        tags: (formData.tags ?? []).filter(Boolean),
+        // optional strings
+        description: formData.description?.trim() || undefined,
+        brandDescription: formData.brandDescription?.trim() || undefined,
+        category: formData.category?.trim() || undefined,
+        variantGroupId: formData.variantGroupId?.trim() || undefined,
+        color: formData.color?.trim() || undefined,
+        colorName: formData.colorName?.trim() || undefined,
+        // avoid sending null/empty size chart (backend can treat missing as default)
+        sizeChartData:
+          formData.sizeChartData &&
+          formData.sizeChartData.headers?.length > 0 &&
+          formData.sizeChartData.rows?.length > 0
+            ? formData.sizeChartData
+            : undefined,
+        // size stocks: send only when sizes exist
+        sizeStocks:
+          formData.sizes?.length && formData.sizeStocks
+            ? Object.fromEntries(
+                Object.entries(formData.sizeStocks).filter(([k]) => formData.sizes.includes(k)),
+              )
+            : undefined,
+      };
+
+      await onSubmit(cleaned);
     } finally {
       setIsSubmitting(false);
     }
@@ -208,7 +240,7 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Остаток *</label>
+                <label className="text-sm font-medium mb-1.5 block">Остаток (сумма) *</label>
                 <Input
                   required
                   type="number"
@@ -216,6 +248,9 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
                   value={formData.stock}
                   onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) })}
                 />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Если заполнены остатки по размерам ниже — сумма посчитается автоматически при сохранении.
+                </p>
               </div>
               <div>
                 <label className="text-sm font-medium mb-1.5 block">Категория</label>
@@ -231,6 +266,56 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
                 </select>
               </div>
             </div>
+
+            {/* Size stocks */}
+            {formData.sizes.length > 0 && (
+              <div className="rounded-xl border border-border p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium">Остатки по размерам</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      // default: put total stock into first size if nothing set
+                      const current = formData.sizeStocks ?? {};
+                      if (Object.keys(current).length > 0) return;
+                      const first = formData.sizes[0];
+                      if (!first) return;
+                      setFormData((p) => ({
+                        ...p,
+                        sizeStocks: { [first]: Math.max(0, Math.floor(p.stock || 0)) },
+                      }));
+                    }}
+                  >
+                    Заполнить
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {formData.sizes.map((s) => (
+                    <div key={s} className="flex items-center gap-2">
+                      <span className="w-10 text-xs font-semibold text-muted-foreground">{s}</span>
+                      <Input
+                        type="number"
+                        min="0"
+                        value={String(formData.sizeStocks?.[s] ?? '')}
+                        placeholder="0"
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setFormData((p) => ({
+                            ...p,
+                            sizeStocks: {
+                              ...(p.sizeStocks ?? {}),
+                              [s]: v === '' ? 0 : Math.max(0, Math.floor(Number(v) || 0)),
+                            },
+                          }));
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="text-sm font-medium mb-1.5 flex items-center gap-2 cursor-pointer">

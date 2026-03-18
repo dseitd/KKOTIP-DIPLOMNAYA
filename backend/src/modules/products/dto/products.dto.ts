@@ -79,6 +79,10 @@ export class CreateProductDto {
   stock!: number;
 
   @IsOptional()
+  @IsObject()
+  sizeStocks?: Record<string, number>;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Type(() => Number)
@@ -158,6 +162,10 @@ export class UpdateProductDto {
   @Min(0)
   @Type(() => Number)
   stock?: number;
+
+  @IsOptional()
+  @IsObject()
+  sizeStocks?: Record<string, number>;
 
   @IsOptional()
   @IsInt()

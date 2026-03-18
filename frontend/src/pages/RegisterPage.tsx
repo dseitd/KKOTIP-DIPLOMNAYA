@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useAuthStore } from '@/stores/auth.store';
 import { cn } from '@/lib/utils';
 import { MobileBackBar } from '@/components/layout/MobileBackBar';
+import { useSiteStore } from '@/stores/site.store';
 
 function getPasswordStrength(pwd: string): number {
   let score = 0;
@@ -20,6 +21,7 @@ function getPasswordStrength(pwd: string): number {
 export function RegisterPage() {
   const navigate = useNavigate();
   const register = useAuthStore((s) => s.register);
+  const siteName = useSiteStore((s) => s.siteName);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,7 +76,7 @@ export function RegisterPage() {
           <div className="md:bg-card md:border md:border-border md:rounded-2xl md:p-10 md:shadow-sm">
             <h1 className="text-3xl font-bold text-center mb-2">Регистрация</h1>
             <p className="text-muted-foreground text-center mb-8">
-              Создайте аккаунт MERCHWORK
+              Создайте аккаунт {siteName}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">

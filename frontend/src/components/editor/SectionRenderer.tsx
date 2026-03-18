@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
+import { useSiteStore } from '@/stores/site.store';
 import type { PageSection, Product, Brand } from '@/types';
 
 interface SectionRendererProps {
@@ -36,6 +37,10 @@ export function SectionRenderer({ section }: SectionRendererProps) {
 }
 
 function HeroSection({ props }: { props: Record<string, unknown> }) {
+  const siteName = useSiteStore((s) => s.siteName);
+  const rawTitle = (props.title as string | undefined) ?? '';
+  // Если в секции оставлен дефолтный плейсхолдер MERCHWORK — подменяем на текущее имя платформы
+  const title = rawTitle && rawTitle !== 'MERCHWORK' ? rawTitle : siteName;
   return (
     <section className="relative overflow-hidden py-24 md:py-36">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-purple-500/10" />
@@ -51,7 +56,7 @@ function HeroSection({ props }: { props: Record<string, unknown> }) {
           transition={{ duration: 0.6 }}
           className="text-5xl md:text-8xl font-black tracking-tighter"
         >
-          {(props.title as string) ?? 'MERCHWORK'}
+          {title}
         </motion.h1>
 
         {!!props.subtitle && (

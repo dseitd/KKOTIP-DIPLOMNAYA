@@ -78,18 +78,24 @@ export class MediaService {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
-      const res = await fetch(u.toString(), {
-        signal: controller.signal,
-        // не отправляем cookies
-        credentials: 'omit' as RequestCredentials,
-        redirect: 'follow',
-        headers: {
-          // Некоторые CDN/сайты режут “пустые” запросы без UA/Accept
-          'user-agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-        },
-      });
+      let res: Response;
+      try {
+        res = await fetch(u.toString(), {
+          signal: controller.signal,
+          // не отправляем cookies
+          credentials: 'omit' as RequestCredentials,
+          redirect: 'follow',
+          headers: {
+            // Некоторые CDN/сайты режут “пустые” запросы без UA/Accept
+            'user-agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          },
+        });
+      } catch {
+        // e.g. DNS errors / connection reset / blocked host
+        throw new BadRequestException('Failed to fetch image');
+      }
       if (!res.ok) {
         throw new BadRequestException('Failed to fetch image');
       }

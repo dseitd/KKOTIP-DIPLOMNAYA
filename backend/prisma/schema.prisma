@@ -207,6 +207,8 @@ model Product {
   variantGroupId String? @map("variant_group_id")
 
   stock       Int     @default(0)
+  /// Остатки по размерам: { "S": 2, "M": 0, "L": 5 }
+  sizeStocks  Json    @default("{}") @map("size_stocks")
   totalEdition Int?   @map("total_edition")
   isLimited   Boolean @default(false) @map("is_limited")
   sizeChartData Json? @map("size_chart_data")
@@ -349,21 +351,26 @@ model WishlistItem {
 }
 
 model AuditLog {
-  id        String   @id @default(uuid())
-  userId    String?  @map("user_id")
-  action    String
-  entity    String
-  entityId  String?  @map("entity_id")
-  details   Json?
-  ipAddress String?  @map("ip_address")
-  userAgent String?  @map("user_agent")
-  createdAt DateTime @default(now()) @map("created_at")
+  id                String   @id @default(uuid())
+  userId            String?  @map("user_id")
+  userEmail         String?  @map("user_email")
+  action            String
+  entity            String
+  entityId          String?  @map("entity_id")
+  path              String?  // URL path (API or page)
+  details           Json?
+  ipAddress         String?  @map("ip_address")
+  userAgent         String?  @map("user_agent")
+  deviceFingerprint String?  @map("device_fingerprint")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([userEmail])
   @@index([action])
   @@index([entity])
+  @@index([path])
   @@index([createdAt])
   @@map("audit_logs")
 }

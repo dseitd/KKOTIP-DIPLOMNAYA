@@ -15,8 +15,10 @@ export class AuditInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context.switchToHttp().getRequest();
     const { method, url, user, ip, headers } = request;
+    const path = request.path ?? (typeof url === 'string' ? url.split('?')[0] : null);
+    const isPageViewEndpoint = path?.endsWith('/audit/page-view');
 
-    if (method === 'GET') return next.handle();
+    if (method === 'GET' || isPageViewEndpoint) return next.handle();
 
     return next.handle().pipe(
       tap(async () => {
@@ -24,12 +26,15 @@ export class AuditInterceptor implements NestInterceptor {
           await this.prisma.auditLog.create({
             data: {
               userId: user?.sub ?? null,
-              action: `${method} ${url}`,
+              userEmail: user?.email ?? null,
+              action: `${method} ${path ?? url}`,
               entity: context.getClass().name,
               entityId: request.params?.id ?? null,
+              path: path ?? null,
               details: this.sanitizeBody(request.body) as Prisma.InputJsonValue,
-              ipAddress: ip,
+              ipAddress: ip ?? null,
               userAgent: headers['user-agent'] ?? null,
+              deviceFingerprint: (headers['x-device-fingerprint'] as string) ?? null,
             },
           });
         } catch {

@@ -40,6 +40,7 @@ export interface Product {
   category?: string;
   tags: string[];
   stock: number;
+  sizeStocks?: Record<string, number>;
   totalEdition?: number;
   isLimited: boolean;
   isFeatured: boolean;

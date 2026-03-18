@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useHeroInView } from '@/contexts/hero-in-view.context';
 import { ProductSearch } from '@/components/search/ProductSearch';
 import { cn } from '@/lib/utils';
+import { useSiteStore } from '@/stores/site.store';
 import type { PageSection, Product, Brand } from '@/types';
 
 const DEFAULT_HOME_SECTIONS: PageSection[] = [
@@ -21,7 +22,8 @@ const DEFAULT_HOME_SECTIONS: PageSection[] = [
 
 /* ─── Marquee / Бегущая строка ─── */
 function MarqueeSection() {
-  const items = ['НОВЫЕ ДРОПЫ', 'ЛИМИТИРОВАННЫЕ КОЛЛЕКЦИИ', 'ЭКСКЛЮЗИВНЫЙ МЕРЧ', 'СТРИТВИР', 'НЕЗАВИСИМЫЕ БРЕНДЫ', 'MERCHWORK'];
+  const siteName = useSiteStore((s) => s.siteName);
+  const items = ['НОВЫЕ ДРОПЫ', 'ЛИМИТИРОВАННЫЕ КОЛЛЕКЦИИ', 'ЭКСКЛЮЗИВНЫЙ МЕРЧ', 'СТРИТВИР', 'НЕЗАВИСИМЫЕ БРЕНДЫ', siteName];
   const row = items.map((t, i) => (
     <span key={i} className="flex items-center gap-6 sm:gap-10">
       <span className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight uppercase font-[family-name:var(--font-display)] whitespace-nowrap">
@@ -92,7 +94,8 @@ function StatsSection() {
 
 /* ─── Hero ─── */
 function HeroSection({ props }: { props: Record<string, unknown> }) {
-  const title = (props.title as string) ?? 'MERCHWORK';
+  const siteName = useSiteStore((s) => s.siteName);
+  const title = (props.title as string) ?? siteName;
   const subtitle = (props.subtitle as string) ?? 'Весь мерч в одном месте';
   const description = (props.description as string) ?? '';
   const ctaText = (props.ctaText as string) ?? 'Каталог';
@@ -253,7 +256,11 @@ function FeaturedProductsSection({ props }: { props: Record<string, unknown> }) 
 
 /* ─── Brands Showcase ─── */
 function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
-  const title = (props.title as string) ?? 'Бренды на MERCHWORK';
+  const siteName = useSiteStore((s) => s.siteName);
+  const rawTitle = (props.title as string | undefined) ?? '';
+  const title = rawTitle
+    ? rawTitle.replaceAll('MERCHWORK', siteName)
+    : `Бренды на ${siteName}`;
   const { data: brands, isLoading, isError } = useQuery({
     queryKey: ['brands'],
     queryFn: () => api.get<Brand[]>('/brands'),
@@ -329,16 +336,17 @@ function BrandsShowcaseSection({ props }: { props: Record<string, unknown> }) {
               to={`/brand/${brand.slug}`}
               className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-border/50 bg-card hover:border-foreground/20 hover:bg-accent/50 transition-all duration-300 h-full min-h-[140px] sm:min-h-[180px] text-center"
             >
-              <span className="shrink-0 flex items-center justify-center h-10 w-10 sm:h-16 sm:w-16">
+              <span className="shrink-0 flex items-center justify-center h-14 w-14 sm:h-20 sm:w-20 min-w-[3.5rem] min-h-[3.5rem] sm:min-w-20 sm:min-h-20">
                 {brand.logo ? (
                   <img
                     src={brand.logo}
                     alt={brand.name}
-                    className="max-h-10 max-w-10 sm:max-h-16 sm:max-w-16 object-contain"
-                    loading="lazy"
+                    className="w-full h-full max-w-full max-h-full object-contain object-center [image-rendering:auto]"
+                    loading={i < 4 ? 'eager' : 'lazy'}
+                    decoding="async"
                   />
                 ) : (
-                  <span className="h-10 w-10 sm:h-16 sm:w-16 rounded-full bg-muted flex items-center justify-center text-base sm:text-xl font-bold text-primary font-[family-name:var(--font-display)]">
+                  <span className="h-14 w-14 sm:h-20 sm:w-20 rounded-full bg-muted flex items-center justify-center text-base sm:text-xl font-bold text-primary font-[family-name:var(--font-display)]">
                     {brand.name[0]}
                   </span>
                 )}

@@ -30,6 +30,13 @@ interface AdminOrder {
 
 const STATUS_OPTIONS: OrderStatus[] = ['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
 
+interface PaginatedOrders<T> {
+  items: T[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
 export function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
@@ -38,7 +45,7 @@ export function AdminOrdersPage() {
   const { data: orders, isLoading } = useQuery({
     queryKey: ['admin-orders', statusFilter],
     queryFn: () =>
-      api.get<AdminOrder[]>(
+      api.get<PaginatedOrders<AdminOrder>>(
         `/orders/admin/list${statusFilter ? `?status=${statusFilter}` : ''}`,
       ),
     retry: false,
@@ -137,13 +144,16 @@ export function AdminOrdersPage() {
       </div>
 
       <DataTable
-        data={orders ?? []}
+        data={orders?.items ?? []}
         columns={columns}
         keyField="id"
         loading={isLoading}
         emptyMessage="Нет заказов"
         onRowClick={setSelectedOrder}
         csvFilename="orders.csv"
+        page={orders?.page}
+        totalPages={orders?.totalPages}
+        total={orders?.total}
       />
 
       {/* Order Detail */}

@@ -28,7 +28,7 @@ function SocialLinks({ links }: { links?: Record<string, string> }) {
   const entries = Object.entries(links).filter(([, url]) => !!url);
   if (entries.length === 0) return null;
   return (
-    <div className="flex items-center gap-2 mt-3">
+    <div className="flex items-center gap-2 mt-1.5">
       {entries.map(([key, url]) => {
         const icon = SOCIAL_ICONS[key.toLowerCase()] ?? <Globe className="w-5 h-5" />;
         return (
@@ -115,7 +115,7 @@ export function BrandPage() {
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/40 to-transparent" />
           <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pb-6 sm:pb-8">
-            <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 sm:gap-6">
+            <div className="flex flex-row items-end gap-2 sm:gap-4">
               {hasLogo && (
                 <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border-2 border-border bg-background/50 flex-shrink-0 shadow-xl">
                   <img
@@ -129,11 +129,6 @@ export function BrandPage() {
                 <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-foreground">
                   {brand.name}
                 </h1>
-                {products.length > 0 && (
-                  <p className="text-sm sm:text-base text-muted-foreground mt-1">
-                    {products.length} товаров
-                  </p>
-                )}
                 <SocialLinks links={brand.socialLinks} />
               </div>
             </div>

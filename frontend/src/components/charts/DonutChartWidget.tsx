@@ -41,11 +41,12 @@ export function DonutChartWidget({ data, title, size = 200, className }: DonutCh
               </Pie>
               <Tooltip
                 contentStyle={{
-                  background: 'hsl(var(--card))',
-                  border: '1px solid hsl(var(--border))',
+                  background: 'var(--color-card)',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   fontSize: 12,
-                  boxShadow: '0 8px 32px -8px rgba(0,0,0,0.4)',
+                  color: 'var(--color-card-foreground)',
+                  boxShadow: '0 8px 32px -8px rgba(0,0,0,0.25)',
                 }}
                 formatter={(value, name) => [`${value} (${total ? ((Number(value) / total) * 100).toFixed(0) : 0}%)`, name]}
               />

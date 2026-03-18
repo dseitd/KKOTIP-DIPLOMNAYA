@@ -12,6 +12,7 @@ import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import * as nodemailer from 'nodemailer';
 import Redis from 'ioredis';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS_CLIENT } from '../../config/redis.module';
 import { RegisterDto, LoginDto } from './dto/auth.dto';
@@ -34,7 +35,10 @@ export class AuthService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
-  async register(dto: RegisterDto) {
+  async register(
+    dto: RegisterDto,
+    meta?: { ip?: string; userAgent?: string },
+  ) {
     const existing = await this.prisma.user.findUnique({
       where: { email: dto.email.toLowerCase() },
     });
@@ -51,10 +55,24 @@ export class AuthService {
       },
     });
 
+    await this.writeAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: 'REGISTER',
+      entity: 'User',
+      path: '/api/v1/auth/register',
+      ipAddress: meta?.ip ?? null,
+      userAgent: meta?.userAgent ?? null,
+    });
+
     return this.generateTokenPair(user.id, user.email, user.role);
   }
 
-  async login(dto: LoginDto, ip: string) {
+  async login(
+    dto: LoginDto,
+    ip: string,
+    userAgent?: string,
+  ) {
     await this.checkRateLimit(ip);
 
     const user = await this.prisma.user.findUnique({
@@ -63,10 +81,29 @@ export class AuthService {
 
     if (!user || !user.isActive) {
       await this.incrementRateLimit(ip);
+      await this.writeAudit({
+        userEmail: dto.email,
+        action: 'LOGIN_FAILED',
+        entity: 'Auth',
+        path: '/api/v1/auth/login',
+        details: { reason: 'user_not_found_or_inactive' },
+        ipAddress: ip,
+        userAgent: userAgent ?? null,
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {
+      await this.writeAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: 'LOGIN_FAILED',
+        entity: 'Auth',
+        path: '/api/v1/auth/login',
+        details: { reason: 'account_locked' },
+        ipAddress: ip,
+        userAgent: userAgent ?? null,
+      });
       throw new ForbiddenException(
         'Account locked due to too many failed attempts. Try again later.',
       );
@@ -76,7 +113,40 @@ export class AuthService {
     if (!valid) {
       await this.handleFailedLogin(user.id, user.failedAttempts);
       await this.incrementRateLimit(ip);
+      await this.writeAudit({
+        userId: user.id,
+        userEmail: user.email,
+        action: 'LOGIN_FAILED',
+        entity: 'Auth',
+        path: '/api/v1/auth/login',
+        details: { reason: 'invalid_password' },
+        ipAddress: ip,
+        userAgent: userAgent ?? null,
+      });
       throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Require extra PIN only for admins (after verifying email+password)
+    if (user.role === 'ADMIN') {
+      const requiredPin = '15178';
+      if (!dto.pin) {
+        // Tell frontend to request PIN, but only after correct email+password
+        throw new UnauthorizedException('ADMIN_PIN_REQUIRED');
+      }
+      if (String(dto.pin) !== requiredPin) {
+        await this.incrementRateLimit(ip);
+        await this.writeAudit({
+          userId: user.id,
+          userEmail: user.email,
+          action: 'LOGIN_FAILED',
+          entity: 'Auth',
+          path: '/api/v1/auth/login',
+          details: { reason: 'invalid_admin_pin' },
+          ipAddress: ip,
+          userAgent: userAgent ?? null,
+        });
+        throw new UnauthorizedException('Invalid credentials');
+      }
     }
 
     await this.prisma.user.update({
@@ -86,6 +156,16 @@ export class AuthService {
         lockedUntil: null,
         lastLoginAt: new Date(),
       },
+    });
+
+    await this.writeAudit({
+      userId: user.id,
+      userEmail: user.email,
+      action: 'LOGIN',
+      entity: 'Auth',
+      path: '/api/v1/auth/login',
+      ipAddress: ip,
+      userAgent: userAgent ?? null,
     });
 
     return this.generateTokenPair(user.id, user.email, user.role);
@@ -302,5 +382,36 @@ export class AuthService {
   private async incrementRateLimit(ip: string) {
     const key = `${RATE_PREFIX}${ip}`;
     await this.redis.incr(key);
+  }
+
+  /** Пишет запись в аудит (пароли и секреты не передавать). */
+  private async writeAudit(data: {
+    userId?: string;
+    userEmail?: string;
+    action: string;
+    entity: string;
+    path?: string;
+    details?: Record<string, unknown>;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+    deviceFingerprint?: string | null;
+  }) {
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: data.userId ?? null,
+          userEmail: data.userEmail ?? null,
+          action: data.action,
+          entity: data.entity,
+          path: data.path ?? null,
+          details: (data.details ?? null) as Prisma.InputJsonValue,
+          ipAddress: data.ipAddress ?? null,
+          userAgent: data.userAgent ?? null,
+          deviceFingerprint: data.deviceFingerprint ?? null,
+        },
+      });
+    } catch {
+      // audit must not break auth flow
+    }
   }
 }

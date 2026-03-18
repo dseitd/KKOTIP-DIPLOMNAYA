@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { api } from '@/lib/api';
 import { DashboardSidebar, type NavItem } from '@/components/dashboard/DashboardSidebar';
 import { CommandPalette } from '@/components/CommandPalette';
+import { AuditPageViewTracker } from '@/components/audit/AuditPageViewTracker';
 import {
   LayoutDashboard,
   Package,
@@ -56,6 +57,7 @@ export function DashboardLayout() {
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
+      <AuditPageViewTracker />
       <DashboardSidebar
         title={brand.name}
         subtitle="Панель бренда"
