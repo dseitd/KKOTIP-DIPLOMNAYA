@@ -62,10 +62,7 @@ npm run dev
 | Role | Email | Password |
 |------|-------|----------|
 | Admin | admin@merchwork.ru | Admin@2026!Secure |
-| Brand Owner (KUOK) | brand@merchwork.ru | Brand@2026!Secure |
 | Brand Owner (ZRD) | zrd@merchwork.ru | Brand@2026!Secure |
-| Brand Owner (Casher) | casher@merchwork.ru | Brand@2026!Secure |
-| Brand Owner (Torch) | torch@merchwork.ru | Brand@2026!Secure |
 | Customer | user@merchwork.ru | User@2026!Secure |
 
 ## Running Tests
