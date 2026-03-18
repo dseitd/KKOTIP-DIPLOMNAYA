@@ -3,12 +3,14 @@ import {
   UnauthorizedException,
   ConflictException,
   ForbiddenException,
+  BadRequestException,
   Inject,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
+import * as nodemailer from 'nodemailer';
 import Redis from 'ioredis';
 import { PrismaService } from '../../prisma/prisma.service';
 import { REDIS_CLIENT } from '../../config/redis.module';
@@ -20,6 +22,8 @@ const LOCK_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days in seconds
 const BLACKLIST_PREFIX = 'bl:';
 const RATE_PREFIX = 'rl:auth:';
+const RESET_CODE_PREFIX = 'reset:';
+const RESET_CODE_TTL = 15 * 60; // 15 minutes in seconds
 
 @Injectable()
 export class AuthService {
@@ -127,6 +131,61 @@ export class AuthService {
     );
   }
 
+  async forgotPassword(email: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+    });
+
+    // Always return success to avoid email enumeration
+    if (!user || !user.isActive) {
+      return { message: 'Если такой email зарегистрирован, код отправлен' };
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const key = `${RESET_CODE_PREFIX}${email.toLowerCase()}`;
+    await this.redis.set(key, code, 'EX', RESET_CODE_TTL);
+
+    await this.sendResetEmail(email, user.name ?? 'Пользователь', code);
+
+    return { message: 'Если такой email зарегистрирован, код отправлен' };
+  }
+
+  async verifyResetCode(email: string, code: string) {
+    const key = `${RESET_CODE_PREFIX}${email.toLowerCase()}`;
+    const stored = await this.redis.get(key);
+    if (!stored || stored !== code) {
+      throw new BadRequestException('Неверный или устаревший код');
+    }
+    return { valid: true };
+  }
+
+  async resetPassword(email: string, code: string, newPassword: string) {
+    const key = `${RESET_CODE_PREFIX}${email.toLowerCase()}`;
+    const stored = await this.redis.get(key);
+    if (!stored || stored !== code) {
+      throw new BadRequestException('Неверный или устаревший код');
+    }
+
+    if (newPassword.length < 6) {
+      throw new BadRequestException('Пароль должен содержать не менее 6 символов');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+    });
+    if (!user) throw new BadRequestException('Пользователь не найден');
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    await this.redis.del(key);
+
+    return { message: 'Пароль успешно изменён' };
+  }
+
   async logout(refreshToken: string) {
     const stored = await this.prisma.refreshToken.findUnique({
       where: { token: refreshToken },
@@ -193,6 +252,40 @@ export class AuthService {
     }
 
     await this.prisma.user.update({ where: { id: userId }, data });
+  }
+
+  private async sendResetEmail(email: string, name: string, code: string) {
+    const smtpHost = this.config.get<string>('SMTP_HOST');
+    if (!smtpHost) {
+      // Dev mode: just log the code
+      console.log(`[DEV] Password reset code for ${email}: ${code}`);
+      return;
+    }
+
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: this.config.get<number>('SMTP_PORT') ?? 587,
+      secure: false,
+      auth: {
+        user: this.config.get<string>('SMTP_USER'),
+        pass: this.config.get<string>('SMTP_PASS'),
+      },
+    });
+
+    await transporter.sendMail({
+      from: this.config.get<string>('FROM_EMAIL') ?? `noreply@${smtpHost}`,
+      to: email,
+      subject: 'Сброс пароля MERCHWORK',
+      html: `
+        <div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px">
+          <h2 style="margin-bottom:8px">Сброс пароля</h2>
+          <p>Привет, ${name}!</p>
+          <p>Ваш код для сброса пароля:</p>
+          <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#f4f4f5;border-radius:12px;margin:16px 0">${code}</div>
+          <p style="color:#71717a;font-size:14px">Код действует 15 минут. Если вы не запрашивали сброс пароля — просто проигнорируйте это письмо.</p>
+        </div>
+      `,
+    });
   }
 
   private async checkRateLimit(ip: string) {

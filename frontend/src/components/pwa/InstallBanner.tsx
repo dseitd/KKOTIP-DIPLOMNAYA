@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBottomNavVisible } from '@/hooks/useBottomNavVisible';
+
+// BottomNav height (56px) + min safe-area (8px) + gap (10px)
+const BOTTOM_WITH_NAV = 74;
+const BOTTOM_WITHOUT_NAV = 18;
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -75,19 +81,25 @@ export function InstallBanner({ className }: { className?: string }) {
     }
   };
 
+  const bottomNavVisible = useBottomNavVisible();
+  const mobileBottom = bottomNavVisible ? BOTTOM_WITH_NAV : BOTTOM_WITHOUT_NAV;
+
   if (!shouldShow) return null;
 
   return (
-    <div
-      className={cn(
-        'fixed left-3 right-3 z-[70] rounded-2xl border border-border bg-background/95 backdrop-blur-2xl shadow-xl',
-        'px-4 py-3 md:hidden',
-        className,
-      )}
-      style={{ bottom: 'calc(56px + max(env(safe-area-inset-bottom), 8px) + 10px)' }}
-      role="region"
-      aria-label="Установка приложения"
-    >
+    <AnimatePresence>
+      <motion.div
+        className={cn(
+          'fixed left-3 right-3 z-[70] rounded-2xl border border-border bg-background/95 backdrop-blur-2xl shadow-xl',
+          'px-4 py-3 md:hidden',
+          className,
+        )}
+        initial={{ bottom: mobileBottom }}
+        animate={{ bottom: mobileBottom }}
+        transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+        role="region"
+        aria-label="Установка приложения"
+      >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">Добавить MERCHWORK на главный экран</p>
@@ -138,7 +150,8 @@ export function InstallBanner({ className }: { className?: string }) {
           <X size={18} />
         </button>
       </div>
-    </div>
+    </motion.div>
+    </AnimatePresence>
   );
 }
 

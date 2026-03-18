@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { X, Plus, Upload, Loader2 } from 'lucide-react';
+import { X, Plus, Upload, Loader2, ChevronDown, ChevronUp, Ruler } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -8,6 +8,11 @@ import { api } from '@/lib/api';
 import { getColorOptions, PRODUCT_CATEGORIES } from '@/lib/colors';
 import toast from 'react-hot-toast';
 import type { Product } from '@/types';
+
+interface SizeChartData {
+  headers: string[];
+  rows: Array<{ size: string; values: string[] }>;
+}
 
 interface ProductFormProps {
   product?: Product;
@@ -32,6 +37,7 @@ export interface ProductFormData {
   stock: number;
   totalEdition?: number;
   isLimited: boolean;
+  sizeChartData?: SizeChartData | null;
 }
 
 export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
@@ -52,6 +58,7 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
     stock: product?.stock ?? 0,
     totalEdition: product?.totalEdition ?? undefined,
     isLimited: product?.isLimited ?? false,
+    sizeChartData: product?.sizeChartData ?? null,
   });
 
   const [newSize, setNewSize] = useState('');
@@ -61,6 +68,9 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [colorOptions, setColorOptions] = useState(getColorOptions());
+  const [sizeChartOpen, setSizeChartOpen] = useState(!!product?.sizeChartData);
+  const [newColHeader, setNewColHeader] = useState('');
+  const [newRowSize, setNewRowSize] = useState('');
 
   // Обновляем палитру цветов при изменении категории
   useEffect(() => {
@@ -460,6 +470,232 @@ export function ProductForm({ product, onSubmit, onCancel }: ProductFormProps) {
                   </span>
                 ))}
               </div>
+            </div>
+
+            {/* Size Chart Editor */}
+            <div className="border border-border rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSizeChartOpen(!sizeChartOpen)}
+                className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-sm font-medium"
+              >
+                <div className="flex items-center gap-2">
+                  <Ruler size={16} className="text-muted-foreground" />
+                  <span>Таблица размеров</span>
+                  {formData.sizeChartData && (
+                    <span className="text-xs text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                      Кастомная
+                    </span>
+                  )}
+                </div>
+                {sizeChartOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </button>
+
+              {sizeChartOpen && (
+                <div className="p-4 space-y-4">
+                  <p className="text-xs text-muted-foreground">
+                    Настройте собственную таблицу размеров. Если оставить пустой — используется стандартная по категории.
+                  </p>
+
+                  {formData.sizeChartData ? (
+                    <>
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-2">Заголовки колонок (измерения)</p>
+                        <div className="flex flex-wrap gap-2 mb-2">
+                          {formData.sizeChartData.headers.map((h, i) => (
+                            <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-muted text-xs">
+                              {h}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const chart = formData.sizeChartData!;
+                                  const headers = chart.headers.filter((_, hi) => hi !== i);
+                                  const rows = chart.rows.map((r) => ({
+                                    ...r,
+                                    values: r.values.filter((_, vi) => vi !== i),
+                                  }));
+                                  setFormData((p) => ({ ...p, sizeChartData: { headers, rows } }));
+                                }}
+                              >
+                                <X size={12} />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="Обхват груди, Длина, Плечи…"
+                            value={newColHeader}
+                            onChange={(e) => setNewColHeader(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (!newColHeader.trim()) return;
+                                const chart = formData.sizeChartData!;
+                                setFormData((p) => ({
+                                  ...p,
+                                  sizeChartData: {
+                                    headers: [...chart.headers, newColHeader.trim()],
+                                    rows: chart.rows.map((r) => ({ ...r, values: [...r.values, ''] })),
+                                  },
+                                }));
+                                setNewColHeader('');
+                              }
+                            }}
+                            className="text-sm h-8"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-8"
+                            onClick={() => {
+                              if (!newColHeader.trim()) return;
+                              const chart = formData.sizeChartData!;
+                              setFormData((p) => ({
+                                ...p,
+                                sizeChartData: {
+                                  headers: [...chart.headers, newColHeader.trim()],
+                                  rows: chart.rows.map((r) => ({ ...r, values: [...r.values, ''] })),
+                                },
+                              }));
+                              setNewColHeader('');
+                            }}
+                          >
+                            <Plus size={14} />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground mb-2">Строки (размеры)</p>
+                        {formData.sizeChartData.rows.length > 0 && (
+                          <div className="overflow-x-auto mb-3">
+                            <table className="w-full text-xs border-collapse">
+                              <thead>
+                                <tr className="bg-muted/50">
+                                  <th className="px-2 py-1.5 text-left font-medium border border-border">Размер</th>
+                                  {formData.sizeChartData.headers.map((h, i) => (
+                                    <th key={i} className="px-2 py-1.5 text-left font-medium border border-border">{h}</th>
+                                  ))}
+                                  <th className="px-2 py-1.5 border border-border w-8"></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {formData.sizeChartData.rows.map((row, ri) => (
+                                  <tr key={ri} className="hover:bg-muted/20">
+                                    <td className="px-2 py-1 border border-border font-medium">{row.size}</td>
+                                    {formData.sizeChartData!.headers.map((_, ci) => (
+                                      <td key={ci} className="px-1 py-1 border border-border">
+                                        <input
+                                          type="text"
+                                          value={row.values[ci] ?? ''}
+                                          onChange={(e) => {
+                                            const chart = formData.sizeChartData!;
+                                            const rows = chart.rows.map((r, rIdx) => {
+                                              if (rIdx !== ri) return r;
+                                              const values = [...r.values];
+                                              values[ci] = e.target.value;
+                                              return { ...r, values };
+                                            });
+                                            setFormData((p) => ({ ...p, sizeChartData: { ...chart, rows } }));
+                                          }}
+                                          className="w-full min-w-[60px] bg-transparent border-none outline-none text-xs px-1 py-0.5 focus:bg-muted/30 rounded"
+                                          placeholder="—"
+                                        />
+                                      </td>
+                                    ))}
+                                    <td className="px-1 py-1 border border-border text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const chart = formData.sizeChartData!;
+                                          setFormData((p) => ({
+                                            ...p,
+                                            sizeChartData: { ...chart, rows: chart.rows.filter((_, i) => i !== ri) },
+                                          }));
+                                        }}
+                                        className="text-muted-foreground hover:text-destructive transition-colors"
+                                      >
+                                        <X size={12} />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="XS, S, M, L, 46, 48…"
+                            value={newRowSize}
+                            onChange={(e) => setNewRowSize(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (!newRowSize.trim()) return;
+                                const chart = formData.sizeChartData!;
+                                setFormData((p) => ({
+                                  ...p,
+                                  sizeChartData: {
+                                    ...chart,
+                                    rows: [...chart.rows, { size: newRowSize.trim(), values: chart.headers.map(() => '') }],
+                                  },
+                                }));
+                                setNewRowSize('');
+                              }
+                            }}
+                            className="text-sm h-8"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            className="h-8"
+                            onClick={() => {
+                              if (!newRowSize.trim()) return;
+                              const chart = formData.sizeChartData!;
+                              setFormData((p) => ({
+                                ...p,
+                                sizeChartData: {
+                                  ...chart,
+                                  rows: [...chart.rows, { size: newRowSize.trim(), values: chart.headers.map(() => '') }],
+                                },
+                              }));
+                              setNewRowSize('');
+                            }}
+                          >
+                            <Plus size={14} />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:text-destructive text-xs"
+                        onClick={() => setFormData((p) => ({ ...p, sizeChartData: null }))}
+                      >
+                        Удалить кастомную таблицу
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setFormData((p) => ({
+                          ...p,
+                          sizeChartData: { headers: ['Обхват груди (см)', 'Длина (см)'], rows: [] },
+                        }))
+                      }
+                    >
+                      <Plus size={14} /> Создать таблицу
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

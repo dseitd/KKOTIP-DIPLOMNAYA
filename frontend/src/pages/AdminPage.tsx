@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Users, Package, Shield, Palette, FileText } from 'lucide-react';
+import { BarChart3, Users, Package, Shield, Palette, FileText, MessageCircle } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { ProgressiveImage } from '@/components/media/ProgressiveImage';
 import type { User, Brand, PageSection, SitePage } from '@/types';
 import { Link, useNavigate } from 'react-router';
 
-type Tab = 'stats' | 'users' | 'brands' | 'audit' | 'editor';
+type Tab = 'stats' | 'users' | 'brands' | 'support' | 'audit' | 'editor';
 
 export function AdminPage() {
   const navigate = useNavigate();
@@ -50,6 +50,7 @@ export function AdminPage() {
     { id: 'stats' as Tab, label: 'Статистика', icon: BarChart3 },
     { id: 'users' as Tab, label: 'Пользователи', icon: Users },
     { id: 'brands' as Tab, label: 'Бренды', icon: Package },
+    { id: 'support' as Tab, label: 'Поддержка', icon: MessageCircle },
     { id: 'audit' as Tab, label: 'Audit Log', icon: Shield },
     { id: 'editor' as Tab, label: 'Главная страница', icon: Palette },
   ];
@@ -108,8 +109,150 @@ export function AdminPage() {
       {activeTab === 'stats' && <StatsTab />}
       {activeTab === 'users' && <UsersTab />}
       {activeTab === 'brands' && <BrandsTab />}
+      {activeTab === 'support' && <SupportTab />}
       {activeTab === 'audit' && <AuditTab />}
     </motion.div>
+  );
+}
+
+type SupportRequest = {
+  id: string;
+  status: 'NEW' | 'READ' | 'CLOSED';
+  name?: string | null;
+  email?: string | null;
+  subject?: string | null;
+  message: string;
+  createdAt: string;
+  user?: { id: string; email: string; name: string } | null;
+};
+
+function SupportTab() {
+  const [status, setStatus] = useState<'NEW' | 'READ' | 'CLOSED' | ''>('');
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['admin-support', status],
+    queryFn: () =>
+      api.get<{
+        items: SupportRequest[];
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      }>(`/support?${status ? `status=${status}` : ''}`),
+    retry: 1,
+  });
+
+  const updateStatus = useMutation({
+    mutationFn: (vars: { id: string; status: 'NEW' | 'READ' | 'CLOSED' }) =>
+      api.patch(`/support/${vars.id}/status`, { status: vars.status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-support'] });
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={status === '' ? 'default' : 'outline'}
+          onClick={() => setStatus('')}
+          className="h-8"
+        >
+          Все
+        </Button>
+        <Button
+          size="sm"
+          variant={status === 'NEW' ? 'default' : 'outline'}
+          onClick={() => setStatus('NEW')}
+          className="h-8"
+        >
+          Новые
+        </Button>
+        <Button
+          size="sm"
+          variant={status === 'READ' ? 'default' : 'outline'}
+          onClick={() => setStatus('READ')}
+          className="h-8"
+        >
+          Прочитанные
+        </Button>
+        <Button
+          size="sm"
+          variant={status === 'CLOSED' ? 'default' : 'outline'}
+          onClick={() => setStatus('CLOSED')}
+          className="h-8"
+        >
+          Закрытые
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Загрузка обращений…</p>
+      ) : isError ? (
+        <p className="text-sm text-destructive">
+          {(error as any)?.message ? String((error as any).message) : 'Не удалось загрузить обращения'}
+        </p>
+      ) : (data?.items?.length ?? 0) === 0 ? (
+        <p className="text-sm text-muted-foreground">Обращений нет</p>
+      ) : (
+        <div className="space-y-3">
+          {data!.items.map((r) => (
+            <div key={r.id} className="rounded-2xl border border-border bg-card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold truncate">
+                    {r.subject?.trim() || 'Обращение в поддержку'}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {new Date(r.createdAt).toLocaleString()}
+                    {' · '}
+                    {r.user?.email || r.email || 'без email'}
+                    {r.user?.name || r.name ? ` · ${(r.user?.name || r.name)}` : ''}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    'text-[11px] font-bold px-2 py-1 rounded-full border shrink-0',
+                    r.status === 'NEW' && 'border-amber-400/30 bg-amber-500/10 text-amber-300',
+                    r.status === 'READ' && 'border-sky-400/30 bg-sky-500/10 text-sky-300',
+                    r.status === 'CLOSED' && 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                  )}
+                >
+                  {r.status === 'NEW' ? 'НОВОЕ' : r.status === 'READ' ? 'ПРОЧИТАНО' : 'ЗАКРЫТО'}
+                </span>
+              </div>
+
+              <p className="mt-3 text-sm text-foreground/90 whitespace-pre-wrap">
+                {r.message}
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  disabled={updateStatus.isPending || r.status === 'READ'}
+                  onClick={() => updateStatus.mutate({ id: r.id, status: 'READ' })}
+                >
+                  Прочитано
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  disabled={updateStatus.isPending || r.status === 'CLOSED'}
+                  onClick={() => updateStatus.mutate({ id: r.id, status: 'CLOSED' })}
+                >
+                  Закрыть
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -341,7 +484,7 @@ function BrandsTab() {
 
   const toggleProductActive = useMutation({
     mutationFn: (productId: string) => api.patch(`/admin/products/${productId}/toggle-active`),
-    onSuccess: (_res, productId) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-brand-products', openBrandId] });
       queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
       // Обновляем витрину

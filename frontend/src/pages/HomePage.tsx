@@ -42,10 +42,21 @@ function MarqueeSection() {
 
 /* ─── Stats section ─── */
 function StatsSection() {
+  const { data } = useQuery({
+    queryKey: ['stats', 'overview'],
+    queryFn: () => api.get<{ brands: number; products: number; delivery: string }>('/stats/overview'),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const brandsValue = data?.brands != null ? String(data.brands) : '—';
+  const productsValue = data?.products != null ? String(data.products) : '—';
+  const deliveryValue = data?.delivery ?? 'РФ';
+
   const stats = [
-    { value: '4', label: 'Бренда' },
-    { value: '30+', label: 'Товаров' },
-    { value: 'РФ', label: 'Доставка' },
+    { value: brandsValue, label: 'Бренда' },
+    { value: productsValue, label: 'Товаров' },
+    { value: deliveryValue, label: 'Доставка' },
   ];
 
   return (

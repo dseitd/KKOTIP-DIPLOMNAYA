@@ -1,6 +1,6 @@
 import { Link, useNavigate, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShoppingBag, User, Menu, X, LogOut, Sun, Moon } from 'lucide-react';
+import { ShoppingBag, User, Menu, X, LogOut, Sun, Moon, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth.store';
@@ -97,8 +97,18 @@ export function Header() {
           </div>
 
           <div className="flex justify-center min-w-0 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full px-10 pointer-events-none [&>*]:pointer-events-auto">
-            <div className="w-full max-w-[320px] mx-auto">
+            <div className="w-full max-w-[320px] mx-auto flex items-center gap-2">
               <ProductSearch variant="desktop" />
+              <button
+                type="button"
+                onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))}
+                className="hidden lg:flex items-center gap-2 shrink-0 h-9 px-3 rounded-xl border border-border/60 bg-background/50 text-muted-foreground hover:text-foreground hover:border-border transition-colors text-xs font-medium"
+                title="Открыть меню команд"
+              >
+                <Search size={13} />
+                <span className="hidden xl:inline">Cmd</span>
+                <kbd className="px-1 py-0.5 rounded bg-muted text-[10px] font-mono">⌘K</kbd>
+              </button>
             </div>
           </div>
 

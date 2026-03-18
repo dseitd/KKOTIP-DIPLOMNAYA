@@ -33,6 +33,12 @@ enum DeliveryMethod {
   RUSSIAN_POST
 }
 
+enum SupportRequestStatus {
+  NEW
+  READ
+  CLOSED
+}
+
 model User {
   id             String    @id @default(uuid())
   email          String    @unique
@@ -52,13 +58,38 @@ model User {
   orders         Order[]
   cartItems      CartItem[]
   reviews        Review[]
+  wishlistItems  WishlistItem[]
   refreshTokens  RefreshToken[]
   auditLogs      AuditLog[]
   addresses      UserAddress[]
+  supportRequests SupportRequest[]
 
   @@index([email])
   @@index([role])
   @@map("users")
+}
+
+model SupportRequest {
+  id        String               @id @default(uuid())
+  status    SupportRequestStatus @default(NEW)
+
+  // Optional link to authenticated user
+  userId    String?              @map("user_id")
+  user      User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // If user is not authenticated, we still store contact info
+  name      String?              @db.VarChar(200)
+  email     String?              @db.VarChar(320)
+
+  subject   String?              @db.VarChar(200)
+  message   String               @db.VarChar(5000)
+
+  createdAt DateTime             @default(now()) @map("created_at")
+  updatedAt DateTime             @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("support_requests")
 }
 
 model UserAddress {
@@ -115,9 +146,10 @@ model Brand {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  products Product[]
-  page     BrandPage?
+  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  products      Product[]
+  page          BrandPage?
+  discountCodes DiscountCode[]
 
   @@index([slug])
   @@map("brands")
@@ -177,16 +209,18 @@ model Product {
   stock       Int     @default(0)
   totalEdition Int?   @map("total_edition")
   isLimited   Boolean @default(false) @map("is_limited")
+  sizeChartData Json? @map("size_chart_data")
   isActive    Boolean @default(true) @map("is_active")
   isFeatured  Boolean @default(false) @map("is_featured")
 
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  brand       Brand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
-  reviews     Review[]
+  brand          Brand          @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  reviews        Review[]
+  wishlistItems  WishlistItem[]
 
   @@unique([brandId, slug])
   @@index([category])
@@ -228,6 +262,8 @@ model Order {
   shippingAddress Json          @map("shipping_address")
   contactEmail    String        @map("contact_email")
   contactPhone    String?       @map("contact_phone")
+  discountCode    String?       @map("discount_code")
+  discountAmount  Decimal?      @db.Decimal(10, 2) @map("discount_amount")
 
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
@@ -272,6 +308,44 @@ model Review {
 
   @@unique([userId, productId])
   @@map("reviews")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+model DiscountCode {
+  id              String       @id @default(uuid())
+  brandId         String       @map("brand_id")
+  code            String
+  type            DiscountType @default(PERCENTAGE)
+  value           Decimal      @db.Decimal(10, 2)
+  minOrderAmount  Decimal?     @map("min_order_amount") @db.Decimal(10, 2)
+  maxUses         Int?         @map("max_uses")
+  usedCount       Int          @default(0) @map("used_count")
+  isActive        Boolean      @default(true) @map("is_active")
+  expiresAt       DateTime?    @map("expires_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, code])
+  @@index([brandId])
+  @@map("discount_codes")
+}
+
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  productId String   @map("product_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("wishlist_items")
 }
 
 model AuditLog {

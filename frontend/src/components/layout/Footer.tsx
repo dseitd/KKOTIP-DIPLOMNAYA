@@ -2,17 +2,20 @@ import { Link, useLocation } from 'react-router';
 import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useFooterInView } from '@/contexts/footer-in-view.context';
+import { SupportDialog } from '@/components/support/SupportDialog';
 
 export function Footer() {
   const location = useLocation();
   const hideOnMobileRoutes = new Set(['/cart', '/login', '/register']);
   const hideOnMobile = hideOnMobileRoutes.has(location.pathname);
+  const hideAlwaysRoutes = new Set(['/profile']);
+  const hideAlways = hideAlwaysRoutes.has(location.pathname);
   const { setFooterInView } = useFooterInView();
   const footerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     // Если футер скрыт на мобилке, то и "режим футера" включать не нужно
-    if (hideOnMobile) {
+    if (hideOnMobile || hideAlways) {
       setFooterInView(false);
       return;
     }
@@ -36,7 +39,9 @@ export function Footer() {
       obs.disconnect();
       setFooterInView(false);
     };
-  }, [hideOnMobile, setFooterInView]);
+  }, [hideOnMobile, hideAlways, setFooterInView]);
+
+  if (hideAlways) return null;
 
   return (
     <footer
@@ -66,18 +71,29 @@ export function Footer() {
           <div>
             <h3 className="text-[11px] sm:text-sm font-semibold uppercase tracking-wider text-foreground">Компания</h3>
             <ul className="mt-1.5 sm:mt-3 space-y-1 sm:space-y-2">
+              <FooterLink to="/privacy">Конфиденциальность</FooterLink>
+              <FooterLink to="/terms">Условия</FooterLink>
               <FooterLink to="/about">О нас</FooterLink>
-              <FooterLink to="/brands">Бренды</FooterLink>
-              <FooterLink to="/register">Стать брендом</FooterLink>
             </ul>
           </div>
 
           <div>
             <h3 className="text-[11px] sm:text-sm font-semibold uppercase tracking-wider text-foreground">Поддержка</h3>
             <ul className="mt-1.5 sm:mt-3 space-y-1 sm:space-y-2">
-              <FooterLink to="/help">FAQ</FooterLink>
+              <li>
+                <SupportDialog
+                  trigger={
+                    <button
+                      type="button"
+                      className="text-[11px] sm:text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Связаться с нами
+                    </button>
+                  }
+                />
+              </li>
+              <FooterLink to="/become-brand">Стать брендом</FooterLink>
               <FooterLink to="/shipping">Доставка</FooterLink>
-              <FooterLink to="/returns">Возвраты</FooterLink>
             </ul>
           </div>
         </div>
@@ -87,10 +103,7 @@ export function Footer() {
           <p className="hidden lg:block text-[10px] text-muted-foreground">
             &copy; {new Date().getFullYear()} MERCHWORK. Все права защищены.
           </p>
-          <div className="flex gap-4 text-[10px] text-muted-foreground">
-            <Link to="/privacy" className="hover:text-foreground transition-colors">Конфиденциальность</Link>
-            <Link to="/terms" className="hover:text-foreground transition-colors">Условия</Link>
-          </div>
+          <div className="flex gap-4 text-[10px] text-muted-foreground" />
         </div>
       </div>
     </footer>

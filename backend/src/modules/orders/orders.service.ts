@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateOrderDto, DeliveryMethod } from './dto/orders.dto';
 import { Decimal } from '@prisma/client/runtime/library';
 import { OrderStatus, Prisma } from '@prisma/client';
+import { DiscountsService } from '../discounts/discounts.service';
 
 interface ProductWithPrice {
   id: string;
@@ -25,7 +26,10 @@ export interface PaginatedOrders {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly discounts: DiscountsService,
+  ) {}
 
   async create(userId: string, dto: CreateOrderDto) {
     if (!dto.items?.length) {
@@ -105,6 +109,25 @@ export class OrdersService {
         });
       }
 
+      // Apply discount code if provided
+      let discountAmount: Decimal | undefined;
+      let appliedCode: string | undefined;
+      if (dto.discountCode && dto.discountBrandId) {
+        try {
+          const discountResult = await this.discounts.validateAndApply(
+            dto.discountCode,
+            dto.discountBrandId,
+            total.toNumber(),
+          );
+          discountAmount = new Decimal(discountResult.discountAmount);
+          appliedCode = dto.discountCode.toUpperCase().trim();
+          total = total.sub(discountAmount);
+          if (total.lessThan(0)) total = new Decimal(0);
+        } catch {
+          // Invalid discount code — ignore silently (or could throw if we want strict validation)
+        }
+      }
+
       for (const item of dto.items) {
         await tx.product.update({
           where: { id: item.productId },
@@ -121,6 +144,10 @@ export class OrdersService {
           shippingAddress: shippingAddress as object,
           contactEmail: dto.contactEmail,
           contactPhone: dto.contactPhone,
+          ...(appliedCode && discountAmount && {
+            discountCode: appliedCode,
+            discountAmount,
+          }),
           items: {
             create: orderItemsData.map((o) => ({
               productId: o.productId,

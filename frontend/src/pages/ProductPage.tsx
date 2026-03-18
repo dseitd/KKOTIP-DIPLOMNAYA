@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/catalog/ProductCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCartStore } from '@/stores/cart.store';
@@ -12,6 +11,12 @@ import { formatPrice, cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { Product } from '@/types';
 import { getDefaultProductActionBarState, useProductActionBar } from '@/contexts/product-action-bar.context';
+import { ReviewsList } from '@/components/reviews/ReviewsList';
+import { ReviewForm } from '@/components/reviews/ReviewForm';
+import { StarRating } from '@/components/reviews/StarRating';
+import { useWishlistStore } from '@/stores/wishlist.store';
+import { Heart, Share2 } from 'lucide-react';
+import { SizeChart } from '@/components/product/SizeChart';
 
 function DiscountPercent({ price, compare }: { price: number; compare: number }) {
   const pct = Math.round(((compare - price) / compare) * 100);
@@ -22,35 +27,6 @@ function DiscountPercent({ price, compare }: { price: number; compare: number })
   );
 }
 
-function StockBar({ stock, total }: { stock: number; total?: number }) {
-  const max = total || Math.max(stock * 2, 50);
-  const pct = Math.min((stock / max) * 100, 100);
-  const isLow = stock <= 10;
-  return (
-    <div className="space-y-1.5">
-      <div className="flex justify-between text-xs">
-        <span className={isLow ? 'text-red-400' : 'text-muted-foreground'}>
-          {isLow ? 'Почти раскупили' : 'В наличии'}
-        </span>
-        <span className={cn('font-medium', isLow ? 'text-red-400' : 'text-foreground')}>
-          {stock} шт.
-        </span>
-      </div>
-      <div className="relative h-1.5 rounded-full overflow-visible">
-        {/* Phantom line - показывает максимальный тираж */}
-        <div className="absolute inset-0 h-1.5 bg-muted-foreground/20 rounded-full" />
-        {/* Active line - показывает текущий остаток */}
-        <div
-          style={{ width: `${pct}%` }}
-          className={cn(
-            'relative h-full rounded-full',
-            isLow ? 'bg-red-500' : 'bg-primary'
-          )}
-        />
-      </div>
-    </div>
-  );
-}
 
 export function ProductPage() {
   const navigate = useNavigate();
@@ -67,6 +43,7 @@ export function ProductPage() {
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
   const { isAuthenticated } = useAuthStore();
   const { items: cartItems, fetchCart, addItem } = useCartStore();
+  const { ids: wishlistIds, toggle: toggleWishlist } = useWishlistStore();
   const galleryRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
   const sizeRef = useRef<HTMLDivElement>(null);
@@ -98,6 +75,8 @@ export function ProductPage() {
     queryFn: () => api.get<Product>(`/products/${brandSlug}/${slug}`),
     enabled: !!brandSlug && !!slug,
   });
+
+  const isWishlisted = product ? wishlistIds.has(product.id) : false;
 
   const mediaCount =
     (product?.images?.length ? product.images.length : product ? 1 : 0) + (product?.videos?.length ?? 0);
@@ -315,29 +294,29 @@ export function ProductPage() {
     setLightboxPanning(true);
     lightboxPanStart.current = { x: e.clientX, y: e.clientY, posX: lightboxPos.x, posY: lightboxPos.y };
   };
-  const getTouchDistance = (t1: Touch, t2: Touch) =>
+  const getTouchDistance = (t1: React.Touch, t2: React.Touch) =>
     Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-  const getTouchCenter = (t1: Touch, t2: Touch) => ({
+  const getTouchCenter = (t1: React.Touch, t2: React.Touch) => ({
     x: (t1.clientX + t2.clientX) / 2,
     y: (t1.clientY + t2.clientY) / 2,
   });
   const handleLightboxTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 2) {
       e.preventDefault();
-      const d = getTouchDistance(e.touches[0], e.touches[1]);
-      const c = getTouchCenter(e.touches[0], e.touches[1]);
+      const d = getTouchDistance(e.touches[0]!, e.touches[1]!);
+      const c = getTouchCenter(e.touches[0]!, e.touches[1]!);
       lightboxTouchStart.current = { distance: d, centerX: c.x, centerY: c.y, scale: lightboxScale, posX: lightboxPos.x, posY: lightboxPos.y };
       lightboxSingleTouch.current = null;
     } else if (e.touches.length === 1) {
-      lightboxSingleTouch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, posX: lightboxPos.x, posY: lightboxPos.y };
+      lightboxSingleTouch.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, posX: lightboxPos.x, posY: lightboxPos.y };
       lightboxTouchStart.current = null;
     }
   };
   const handleLightboxTouchMove = (e: React.TouchEvent) => {
     if (e.touches.length === 2 && lightboxTouchStart.current) {
       e.preventDefault();
-      const d = getTouchDistance(e.touches[0], e.touches[1]);
-      const c = getTouchCenter(e.touches[0], e.touches[1]);
+      const d = getTouchDistance(e.touches[0]!, e.touches[1]!);
+      const c = getTouchCenter(e.touches[0]!, e.touches[1]!);
       const start = lightboxTouchStart.current;
       const scaleFactor = d / start.distance;
       const newScale = Math.min(LIGHTBOX_MAX_SCALE, Math.max(LIGHTBOX_MIN_SCALE, start.scale * scaleFactor));
@@ -349,8 +328,8 @@ export function ProductPage() {
     } else if (e.touches.length === 1 && lightboxSingleTouch.current) {
       const start = lightboxSingleTouch.current;
       setLightboxPos({
-        x: start.posX + (e.touches[0].clientX - start.x),
-        y: start.posY + (e.touches[0].clientY - start.y),
+        x: start.posX + (e.touches[0]!.clientX - start.x),
+        y: start.posY + (e.touches[0]!.clientY - start.y),
       });
     }
   };
@@ -552,12 +531,57 @@ export function ProductPage() {
             {/* Name */}
             <h1 className="text-2xl sm:text-3xl font-bold mt-2 leading-tight font-[family-name:var(--font-display)]">{product.name}</h1>
 
+            {/* Rating */}
+            {product.averageRating != null && product.reviewCount != null && product.reviewCount > 0 && (
+              <div className="flex items-center gap-2 mt-1.5">
+                <StarRating value={Math.round(product.averageRating)} size="sm" />
+                <span className="text-xs text-muted-foreground">
+                  {product.averageRating.toFixed(1)} ({product.reviewCount})
+                </span>
+              </div>
+            )}
+
             {/* Category / Tags */}
             {product.category && (
               <p className="text-xs text-muted-foreground mt-1.5 uppercase tracking-wide">
                 {product.category}
               </p>
             )}
+
+            {/* Share + Wishlist row */}
+            <div className="flex items-center gap-3 mt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const url = window.location.href;
+                  if (navigator.share) {
+                    navigator.share({ title: product.name, url });
+                  } else {
+                    navigator.clipboard.writeText(url);
+                    toast.success('Ссылка скопирована');
+                  }
+                }}
+                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Share2 size={13} />
+                Поделиться
+              </button>
+              <span className="text-muted-foreground/40 text-xs">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated) { navigate('/login'); return; }
+                  if (product) toggleWishlist(product.id);
+                }}
+                className={cn(
+                  'flex items-center gap-1.5 text-xs transition-colors',
+                  isWishlisted ? 'text-red-500' : 'text-muted-foreground hover:text-red-500'
+                )}
+              >
+                <Heart size={13} className={cn(isWishlisted && 'fill-red-500')} />
+                {isWishlisted ? 'В избранном' : 'В избранное'}
+              </button>
+            </div>
 
             {/* Цена — ниже категории */}
             <div className="flex items-baseline gap-3 mt-4">
@@ -573,6 +597,19 @@ export function ProductPage() {
                 </>
               )}
             </div>
+
+            {/* Stock urgency */}
+            {product.stock > 0 && product.stock <= 5 && (
+              <p className="mt-2 text-sm font-semibold text-amber-500">
+                ⚡ Последние {product.stock} {product.stock === 1 ? 'штука' : 'штуки'} — успейте купить!
+              </p>
+            )}
+            {product.stock === 0 && (
+              <p className="mt-2 text-sm font-medium text-destructive">Нет в наличии</p>
+            )}
+            {product.stock > 5 && (
+              <p className="mt-2 text-xs text-emerald-500 font-medium">● В наличии</p>
+            )}
 
             {/* Description + brand story under price on large desktop */}
             {(product.description || product.brandDescription) && (
@@ -797,6 +834,15 @@ export function ProductPage() {
           </section>
         )}
 
+        {/* Reviews */}
+        <section className="mt-10 md:mt-14 pt-6 md:pt-8 border-t border-border">
+          <h2 className="text-xl font-bold mb-6">Отзывы</h2>
+          <div className="max-w-2xl space-y-6">
+            <ReviewForm productId={product.id} />
+            <ReviewsList productId={product.id} />
+          </div>
+        </section>
+
         {/* Related products */}
         {relatedProducts.length > 0 && (
           <section className="mt-16 sm:mt-24">
@@ -918,7 +964,7 @@ export function ProductPage() {
         )}
       </AnimatePresence>
 
-      {/* Модальное окно: таблица размеров (картинка) */}
+      {/* Модальное окно: умная таблица размеров */}
       <AnimatePresence>
         {sizeChartOpen && (
           <motion.div
@@ -937,16 +983,11 @@ export function ProductPage() {
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
-            <div className="relative max-w-full max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
-              <img
-                src={(product as { sizeChartImage?: string }).sizeChartImage ?? '/size-chart.png'}
-                alt="Таблица размеров"
-                className="max-w-full h-auto object-contain rounded-lg"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = '/placeholder-product.webp';
-                  (e.target as HTMLImageElement).alt = 'Таблица размеров (загрузите изображение /size-chart.png или добавьте sizeChartImage в товар)';
-                }}
-              />
+            <div
+              className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-background rounded-2xl p-5 sm:p-8"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <SizeChart category={product?.category} selectedSize={size} customData={product?.sizeChartData ?? null} />
             </div>
           </motion.div>
         )}

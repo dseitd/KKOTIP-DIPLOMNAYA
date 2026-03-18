@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
-import { ShoppingBag, MapPin, Zap } from 'lucide-react';
+import { ShoppingBag, MapPin, Zap, Star, Heart } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn, formatPrice } from '@/lib/utils';
 import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
 import { ProgressiveImage } from '@/components/media/ProgressiveImage';
+import { useWishlistStore } from '@/stores/wishlist.store';
+import { useAuthStore } from '@/stores/auth.store';
 import type { Product } from '@/types';
 
 interface ProductCardProps {
@@ -26,6 +28,19 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
   const navigate = useNavigate();
   const hasSecondImage = product.images.length > 1;
   const categoryLabel = product.category ? (CATEGORY_LABELS[product.category] ?? product.category) : undefined;
+  const { ids: wishlistIds, toggle: toggleWishlist } = useWishlistStore();
+  const { isAuthenticated } = useAuthStore();
+  const isWishlisted = wishlistIds.has(product.id);
+
+  const handleWishlistToggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    toggleWishlist(product.id);
+  };
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -88,11 +103,35 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
               )}
             </div>
 
-            {product.stock > 0 && product.stock <= 5 && (
-              <Badge variant="destructive" className="absolute top-2 right-2 text-[9px] sm:text-[10px] px-1.5 py-0.5">
-                {product.stock} шт
-              </Badge>
-            )}
+            {/* Wishlist + stock */}
+            <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
+              {product.stock > 0 && product.stock <= 5 && (
+                <Badge variant="destructive" className="text-[9px] sm:text-[10px] px-1.5 py-0.5">
+                  {product.stock} шт
+                </Badge>
+              )}
+              <button
+                type="button"
+                onClick={handleWishlistToggle}
+                className={cn(
+                  'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all duration-200',
+                  'bg-background/60 backdrop-blur-sm',
+                  isWishlisted
+                    ? 'opacity-100 text-red-500'
+                    : 'opacity-0 group-hover:opacity-100 text-foreground/70 hover:text-red-500',
+                )}
+                aria-label={isWishlisted ? 'Убрать из избранного' : 'В избранное'}
+              >
+                <Heart
+                  size={14}
+                  className={cn('sm:hidden', isWishlisted && 'fill-red-500')}
+                />
+                <Heart
+                  size={16}
+                  className={cn('hidden sm:block', isWishlisted && 'fill-red-500')}
+                />
+              </button>
+            </div>
 
             {/* Quick-add button */}
             <motion.button
@@ -134,6 +173,14 @@ export function ProductCard({ product, variant = 'grid' }: ProductCardProps) {
                 </span>
               )}
             </div>
+            {product.averageRating != null && product.reviewCount != null && product.reviewCount > 0 && (
+              <div className="flex items-center gap-1">
+                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                <span className="text-[10px] text-muted-foreground">
+                  {product.averageRating.toFixed(1)} ({product.reviewCount})
+                </span>
+              </div>
+            )}
           </div>
         </Link>
       </motion.div>

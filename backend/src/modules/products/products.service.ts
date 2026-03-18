@@ -66,6 +66,10 @@ export class ProductsService {
       where.isLimited = query.isLimited;
     }
 
+    if (query.inStock) {
+      where.stock = { gt: 0 };
+    }
+
     const orderBy = this.buildOrderBy(query.sortBy);
 
     const [items, total] = await Promise.all([
@@ -146,9 +150,17 @@ export class ProductsService {
       });
     }
 
+    const reviewAgg = await this.prisma.review.aggregate({
+      where: { productId: product.id, isApproved: true },
+      _avg: { rating: true },
+      _count: { id: true },
+    });
+
     return {
       ...product,
       variants,
+      averageRating: reviewAgg._avg.rating ?? null,
+      reviewCount: reviewAgg._count.id,
     };
   }
 
@@ -272,6 +284,7 @@ export class ProductsService {
     if (dto.stock != null) data.stock = dto.stock;
     if (dto.totalEdition !== undefined) data.totalEdition = dto.totalEdition;
     if (dto.isLimited !== undefined) data.isLimited = dto.isLimited;
+    if (dto.sizeChartData !== undefined) data.sizeChartData = dto.sizeChartData ?? null;
 
     if (dto.name != null) {
       data.slug = slugify(dto.name) || existing.slug;

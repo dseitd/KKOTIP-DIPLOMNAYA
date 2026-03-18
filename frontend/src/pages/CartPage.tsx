@@ -4,22 +4,27 @@ import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useCartStore } from '@/stores/cart.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { formatPrice, cn } from '@/lib/utils';
 import { blurPlaceholderUrl, thumbUrl } from '@/lib/images';
 import { ProgressiveImage } from '@/components/media/ProgressiveImage';
-import { Trash2, Minus, Plus, MapPin } from 'lucide-react';
+import { Trash2, Minus, Plus, MapPin, Tag, X } from 'lucide-react';
 import type { UserAddress } from '@/types';
 import { MobileBackBar } from '@/components/layout/MobileBackBar';
 
 export function CartPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuthStore();
-  const { items, total, isLoading, fetchCart, updateItem, removeItem } =
+  const { items, isLoading, fetchCart, updateItem, removeItem } =
     useCartStore();
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplied, setPromoApplied] = useState<{ code: string; discountAmount: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
 
   const { data: addresses = [] } = useQuery({
     queryKey: ['addresses'],
@@ -54,9 +59,37 @@ export function CartPage() {
   const allSelected = items.length > 0 && selectedItemIds.size === items.length;
   const anySelected = selectedItemIds.size > 0;
 
+  const discountedTotal = promoApplied
+    ? Math.max(0, selectedTotal - promoApplied.discountAmount)
+    : selectedTotal;
+
+  const handleApplyPromo = async () => {
+    if (!promoCode.trim()) return;
+    const brandId = selectedItems[0]?.product?.brand?.id ?? selectedItems[0]?.product?.brandId;
+    if (!brandId) return;
+    setPromoLoading(true);
+    setPromoError(null);
+    try {
+      const res = await api.post<{ valid: boolean; discountAmount?: number; message?: string }>(
+        '/discounts/validate',
+        { code: promoCode.trim(), brandId, total: selectedTotal }
+      );
+      if (res.valid && res.discountAmount != null) {
+        setPromoApplied({ code: promoCode.trim().toUpperCase(), discountAmount: res.discountAmount });
+      } else {
+        setPromoError(res.message ?? 'Промокод недействителен');
+      }
+    } catch (err: unknown) {
+      const e = err as { message?: string } | null;
+      setPromoError(e?.message ?? 'Промокод недействителен');
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (addresses.length > 0 && selectedAddressId === null) {
-      setSelectedAddressId(addresses[0].id);
+      setSelectedAddressId(addresses[0]!.id);
     }
   }, [addresses.length]);
 
@@ -65,7 +98,7 @@ export function CartPage() {
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
+        className="bg-background text-foreground flex-1 max-md:overflow-hidden flex flex-col"
       >
         <MobileBackBar fallbackTo="/" />
         <div className="flex-1 flex items-center justify-center px-4">
@@ -92,7 +125,7 @@ export function CartPage() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.4 }}
-      className="bg-background text-foreground h-full max-md:overflow-hidden flex flex-col"
+      className="bg-background text-foreground flex-1 max-md:overflow-hidden flex flex-col"
     >
       <MobileBackBar fallbackTo="/" />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 flex-1 w-full max-md:flex max-md:flex-col max-md:min-h-0">
@@ -336,12 +369,58 @@ export function CartPage() {
               <p className="text-sm text-muted-foreground mb-4">
                 Доставка до вашего города: <span className="font-medium text-foreground">5–10 рабочих дней</span> после оплаты заказа.
               </p>
-              <div className="flex justify-between items-center mb-6">
-                <span className="text-xl font-bold">Итого</span>
-                <span className="text-2xl font-bold text-primary">
-                  {formatPrice(selectedTotal)}
-                </span>
+
+              {/* Promo code */}
+              {!promoApplied ? (
+                <div className="mb-4">
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Промокод"
+                      value={promoCode}
+                      onChange={(e) => { setPromoCode(e.target.value); setPromoError(null); }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleApplyPromo()}
+                      className="flex-1 text-sm h-9"
+                    />
+                    <Button size="sm" variant="outline" onClick={handleApplyPromo} disabled={promoLoading || !promoCode.trim()}>
+                      <Tag size={14} className="mr-1" />
+                      {promoLoading ? '...' : 'Применить'}
+                    </Button>
+                  </div>
+                  {promoError && <p className="text-xs text-destructive mt-1">{promoError}</p>}
+                </div>
+              ) : (
+                <div className="mb-4 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <div className="text-sm">
+                    <span className="font-medium text-emerald-500">{promoApplied.code}</span>
+                    <span className="text-muted-foreground ml-2">−{formatPrice(promoApplied.discountAmount)}</span>
+                  </div>
+                  <button type="button" onClick={() => setPromoApplied(null)} className="text-muted-foreground hover:text-foreground">
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-1 mb-6">
+                {promoApplied && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Подытог</span>
+                    <span>{formatPrice(selectedTotal)}</span>
+                  </div>
+                )}
+                {promoApplied && (
+                  <div className="flex justify-between text-sm text-emerald-500">
+                    <span>Скидка</span>
+                    <span>−{formatPrice(promoApplied.discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center">
+                  <span className="text-xl font-bold">Итого</span>
+                  <span className="text-2xl font-bold text-primary">
+                    {formatPrice(discountedTotal)}
+                  </span>
+                </div>
               </div>
+
               <Button
                 size="lg"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
@@ -351,6 +430,7 @@ export function CartPage() {
                     state: {
                       ...(selectedAddressId ? { addressId: selectedAddressId } : null),
                       selectedItemIds: Array.from(selectedItemIds),
+                      ...(promoApplied ? { promoCode: promoApplied.code, discountAmount: promoApplied.discountAmount } : null),
                     },
                   })
                 }
@@ -370,7 +450,7 @@ export function CartPage() {
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Итого</p>
-                  <p className="text-lg font-bold text-foreground truncate">{formatPrice(selectedTotal)}</p>
+                  <p className="text-lg font-bold text-foreground truncate">{formatPrice(discountedTotal)}</p>
                 </div>
                 <Button
                   size="lg"
@@ -381,6 +461,7 @@ export function CartPage() {
                       state: {
                         ...(selectedAddressId ? { addressId: selectedAddressId } : null),
                         selectedItemIds: Array.from(selectedItemIds),
+                        ...(promoApplied ? { promoCode: promoApplied.code, discountAmount: promoApplied.discountAmount } : null),
                       },
                     })
                   }

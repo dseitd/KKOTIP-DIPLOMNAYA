@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsInt,
   IsEnum,
+  IsObject,
   Min,
   Max,
   MaxLength,
@@ -168,6 +169,10 @@ export class UpdateProductDto {
   @IsBoolean()
   @Type(() => Boolean)
   isLimited?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  sizeChartData?: Record<string, unknown> | null;
 }
 
 export enum ProductSortBy {
@@ -223,4 +228,9 @@ export class ProductQueryDto {
   @IsBoolean()
   @Type(() => Boolean)
   isLimited?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  inStock?: boolean;
 }

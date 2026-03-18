@@ -114,6 +114,14 @@ export class CreateOrderDto {
   @IsOptional()
   @IsEnum(DeliveryMethod)
   deliveryMethod?: DeliveryMethod;
+
+  @IsOptional()
+  @IsString()
+  discountCode?: string;
+
+  @IsOptional()
+  @IsString()
+  discountBrandId?: string;
 }
 
 export class UpdateOrderStatusDto {

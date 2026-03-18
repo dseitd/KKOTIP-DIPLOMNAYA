@@ -221,8 +221,8 @@ describe('cart.store', () => {
     it('не допускает последовательных обновлений до отрицательного количества', async () => {
       const { api } = await importApi();
       vi.mocked(api.post).mockResolvedValue(undefined);
-      vi.mocked(api.get).mockResolvedValue([{ ...mockCartItems[0], id: 'ci-1', quantity: 1 }]);
-      useCartStore.setState({ items: [{ ...mockCartItems[0], id: 'ci-1', quantity: 1 }] });
+      vi.mocked(api.get).mockResolvedValue([{ ...mockCartItems[0]!, id: 'ci-1', quantity: 1 }]);
+      useCartStore.setState({ items: [{ ...mockCartItems[0]!, id: 'ci-1', quantity: 1 }] });
 
       // Попытка уменьшить до 0 и -1 — стор сам отфильтрует такие вызовы
       await useCartStore.getState().updateItem('ci-1', 0);

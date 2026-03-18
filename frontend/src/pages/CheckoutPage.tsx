@@ -31,7 +31,7 @@ export function CheckoutPage() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { isAuthenticated, user } = useAuthStore();
-  const { items, total } = useCartStore();
+  const { items } = useCartStore();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('CDEK');
@@ -55,9 +55,11 @@ export function CheckoutPage() {
     enabled: isAuthenticated,
   });
 
-  const state = (location.state as { addressId?: string; selectedItemIds?: string[] } | null) ?? null;
+  const state = (location.state as { addressId?: string; selectedItemIds?: string[]; promoCode?: string; discountAmount?: number } | null) ?? null;
   const stateAddressId = state?.addressId;
   const stateSelectedItemIds = state?.selectedItemIds;
+  const statePromoCode = state?.promoCode;
+  const stateDiscountAmount = state?.discountAmount ?? 0;
 
   const selectedCartItems =
     Array.isArray(stateSelectedItemIds) && stateSelectedItemIds.length > 0
@@ -68,6 +70,7 @@ export function CheckoutPage() {
     (sum, item) => sum + Number(item.product.price) * item.quantity,
     0
   );
+  const discountedTotal = Math.max(0, selectedTotal - stateDiscountAmount);
 
   useEffect(() => {
     if (user?.email) setForm((f) => ({ ...f, contactEmail: user.email }));
@@ -78,7 +81,7 @@ export function CheckoutPage() {
     if (stateAddressId && addresses.some((a) => a.id === stateAddressId)) {
       setSelectedAddressId(stateAddressId);
     } else if (selectedAddressId === 'new') {
-      setSelectedAddressId(addresses[0].id);
+      setSelectedAddressId(addresses[0]!.id);
     }
   }, [addresses.length, stateAddressId]);
 
@@ -140,12 +143,18 @@ export function CheckoutPage() {
         contactPhone?: string;
         paymentProvider: string;
         deliveryMethod: DeliveryMethod;
+        discountCode?: string;
+        discountBrandId?: string;
       } = {
         items: orderItems,
         contactEmail: form.contactEmail,
         contactPhone: form.contactPhone || undefined,
         paymentProvider: form.paymentProvider,
         deliveryMethod,
+        ...(statePromoCode && {
+          discountCode: statePromoCode,
+          discountBrandId: selectedCartItems[0]?.product?.brand?.id ?? selectedCartItems[0]?.product?.brandId,
+        }),
       };
 
       if (useNewAddress) {
@@ -166,11 +175,11 @@ export function CheckoutPage() {
       const paymentRes = await (form.paymentProvider === 'STRIPE'
         ? api.post<{ url: string }>('/payments/stripe/session', {
             orderId: order.id,
-            amount: selectedTotal || total,
+            amount: discountedTotal,
           })
         : api.post<{ confirmation_url: string }>(
             '/payments/yookassa/payment',
-            { orderId: order.id, amount: selectedTotal || total }
+            { orderId: order.id, amount: discountedTotal }
           ));
 
       const url =
@@ -473,7 +482,7 @@ export function CheckoutPage() {
             <div className="sticky top-24 rounded-xl border border-border bg-card p-6">
               <h2 className="text-xl font-semibold mb-4">Ваш заказ</h2>
               <div className="space-y-3 max-h-64 overflow-y-auto">
-                {items.map((item) => (
+                {selectedCartItems.map((item) => (
                   <div
                     key={item.id}
                     className="flex gap-3 text-sm"
@@ -486,16 +495,32 @@ export function CheckoutPage() {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium truncate">{item.product.name}</p>
                       <p className="text-muted-foreground">
+                        {item.size && <span className="mr-1">р.{item.size} ·</span>}
                         {item.quantity} × {formatPrice(Number(item.product.price))}
                       </p>
                     </div>
+                    <p className="font-semibold shrink-0">
+                      {formatPrice(Number(item.product.price) * item.quantity)}
+                    </p>
                   </div>
                 ))}
               </div>
-              <div className="mt-6 pt-4 border-t border-border">
+              <div className="mt-6 pt-4 border-t border-border space-y-2">
+                {statePromoCode && stateDiscountAmount > 0 && (
+                  <>
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Подытог</span>
+                      <span>{formatPrice(selectedTotal)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm text-emerald-500">
+                      <span>Промокод {statePromoCode}</span>
+                      <span>−{formatPrice(stateDiscountAmount)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between font-bold text-lg">
                   <span>Итого</span>
-                  <span className="text-primary">{formatPrice(total)}</span>
+                  <span className="text-primary">{formatPrice(discountedTotal)}</span>
                 </div>
               </div>
               <Button

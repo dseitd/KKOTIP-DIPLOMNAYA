@@ -282,6 +282,55 @@ export class AdminService {
     return updated;
   }
 
+  // ── Reviews Moderation ──
+
+  async getReviews(status?: string, page = 1, limit = 20) {
+    const where: Record<string, unknown> = {};
+    if (status === 'pending') where.isApproved = false;
+    else if (status === 'approved') where.isApproved = true;
+    // 'rejected' not tracked separately — reviews are either approved or not
+
+    const [items, total] = await Promise.all([
+      this.prisma.review.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where,
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          product: { select: { id: true, name: true, slug: true, images: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+    return { items, total, page, totalPages: Math.ceil(total / limit) };
+  }
+
+  async approveReview(id: string) {
+    return this.prisma.review.update({
+      where: { id },
+      data: { isApproved: true },
+    });
+  }
+
+  async rejectReview(id: string) {
+    // Delete the review (reject = remove)
+    await this.prisma.review.delete({ where: { id } });
+  }
+
+  async bulkReviewAction(ids: string[], action: 'approve' | 'reject') {
+    if (action === 'approve') {
+      await this.prisma.review.updateMany({
+        where: { id: { in: ids } },
+        data: { isApproved: true },
+      });
+    } else {
+      await this.prisma.review.deleteMany({
+        where: { id: { in: ids } },
+      });
+    }
+  }
+
   async getAuditLogs(page = 1, limit = 50) {
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({

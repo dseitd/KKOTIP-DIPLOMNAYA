@@ -14,7 +14,8 @@ export default defineConfig({
     },
   },
   server: {
-    host: true,
+    // 'localhost' avoids uv_interface_addresses error after reboot; use true for network access
+    host: 'localhost',
     port: 5173,
     strictPort: true,
     // Allow public tunnel hosts (Tunnelmole) + local dev

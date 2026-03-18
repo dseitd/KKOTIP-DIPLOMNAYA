@@ -80,4 +80,34 @@ export class AdminController {
   getAuditLogs(@Query('page') page?: number, @Query('limit') limit?: number) {
     return this.admin.getAuditLogs(page, limit);
   }
+
+  // ── Reviews Moderation ──
+
+  @Get('reviews')
+  getReviews(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.admin.getReviews(
+      status,
+      page ? parseInt(page, 10) : 1,
+      limit ? parseInt(limit, 10) : 20,
+    );
+  }
+
+  @Patch('reviews/:id/approve')
+  approveReview(@Param('id') id: string) {
+    return this.admin.approveReview(id);
+  }
+
+  @Patch('reviews/:id/reject')
+  rejectReview(@Param('id') id: string) {
+    return this.admin.rejectReview(id);
+  }
+
+  @Patch('reviews/bulk')
+  bulkReviewAction(@Body() body: { ids: string[]; action: 'approve' | 'reject' }) {
+    return this.admin.bulkReviewAction(body.ids, body.action);
+  }
 }

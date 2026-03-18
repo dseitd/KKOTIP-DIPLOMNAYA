@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { SlidersHorizontal, X, Grid3x3, List, Search } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -38,6 +38,7 @@ export function CatalogPage() {
   const minPrice = searchParams.get('minPrice') ?? '';
   const maxPrice = searchParams.get('maxPrice') ?? '';
   const limitedOnly = searchParams.get('limited') === 'true';
+  const inStockOnly = searchParams.get('inStock') === 'true';
   const sortBy = searchParams.get('sortBy') ?? 'newest';
   const page = parseInt(searchParams.get('page') ?? '1', 10);
 
@@ -49,7 +50,7 @@ export function CatalogPage() {
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ['products', { search, category, brandId, minPrice, maxPrice, limitedOnly, sortBy, page }],
+    queryKey: ['products', { search, category, brandId, minPrice, maxPrice, limitedOnly, inStockOnly, sortBy, page }],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (search) params.set('search', search);
@@ -58,6 +59,7 @@ export function CatalogPage() {
       if (minPrice) params.set('minPrice', minPrice);
       if (maxPrice) params.set('maxPrice', maxPrice);
       if (limitedOnly) params.set('isLimited', 'true');
+      if (inStockOnly) params.set('inStock', 'true');
       params.set('sortBy', sortBy);
       params.set('page', String(page));
       params.set('limit', '12');
@@ -86,7 +88,15 @@ export function CatalogPage() {
     setSearchParams(next);
   };
 
-  const activeFiltersCount = [category, brandId, minPrice, maxPrice, limitedOnly ? '1' : ''].filter(Boolean).length;
+  const toggleInStock = () => {
+    const next = new URLSearchParams(searchParams);
+    if (inStockOnly) next.delete('inStock');
+    else next.set('inStock', 'true');
+    next.delete('page');
+    setSearchParams(next);
+  };
+
+  const activeFiltersCount = [category, brandId, minPrice, maxPrice, limitedOnly ? '1' : '', inStockOnly ? '1' : ''].filter(Boolean).length;
 
   const products = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
@@ -246,7 +256,11 @@ export function CatalogPage() {
                   </div>
                 </div>
                 <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
-                  <input type="checkbox" checked={limitedOnly} onChange={toggleLimited} className="w-5 h-5" />
+                  <input type="checkbox" checked={inStockOnly} onChange={toggleInStock} className="w-5 h-5 accent-primary" />
+                  <span className="text-sm select-none">Только в наличии</span>
+                </label>
+                <label className="flex items-center gap-3 min-h-[44px] cursor-pointer">
+                  <input type="checkbox" checked={limitedOnly} onChange={toggleLimited} className="w-5 h-5 accent-primary" />
                   <span className="text-sm select-none">Limited only</span>
                 </label>
               </div>
@@ -316,9 +330,15 @@ export function CatalogPage() {
               </div>
             </div>
 
+            {/* In stock only */}
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={inStockOnly} onChange={toggleInStock} className="h-4 w-4 accent-primary" />
+              <span className="text-sm text-muted-foreground">Только в наличии</span>
+            </label>
+
             {/* Limited */}
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={limitedOnly} onChange={toggleLimited} className="h-4 w-4" />
+              <input type="checkbox" checked={limitedOnly} onChange={toggleLimited} className="h-4 w-4 accent-primary" />
               <span className="text-sm text-muted-foreground">Limited only</span>
             </label>
 

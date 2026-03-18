@@ -46,7 +46,29 @@ export interface Product {
   brandId: string;
   brand?: Brand;
   variants?: Product[]; // Другие цветовые варианты
+  averageRating?: number | null;
+  reviewCount?: number;
+  sizeChartData?: { headers: string[]; rows: Array<{ size: string; values: string[] }> } | null;
   createdAt: string;
+}
+
+export interface WishlistItem {
+  id: string;
+  userId: string;
+  productId: string;
+  createdAt: string;
+  product: Product & { brand: Pick<Brand, 'id' | 'slug' | 'name' | 'isVerified'> };
+}
+
+export interface Review {
+  id: string;
+  userId: string;
+  productId: string;
+  rating: number;
+  comment?: string;
+  isApproved: boolean;
+  createdAt: string;
+  user: { id: string; name: string; avatar?: string };
 }
 
 export interface CartItem {

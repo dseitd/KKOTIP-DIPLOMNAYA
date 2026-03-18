@@ -17,6 +17,12 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { CartModule } from './modules/cart/cart.module';
 import { AddressesModule } from './modules/addresses/addresses.module';
 import { MediaModule } from './modules/media/media.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { DiscountsModule } from './modules/discounts/discounts.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { WishlistModule } from './modules/wishlist/wishlist.module';
+import { StatsModule } from './modules/stats/stats.module';
+import { SupportModule } from './modules/support/support.module';
 
 @Module({
   imports: [
@@ -41,6 +47,12 @@ import { MediaModule } from './modules/media/media.module';
     CartModule,
     AddressesModule,
     MediaModule,
+    AnalyticsModule,
+    DiscountsModule,
+    ReviewsModule,
+    WishlistModule,
+    StatsModule,
+    SupportModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

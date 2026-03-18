@@ -69,6 +69,27 @@ export class AuthController {
     };
   }
 
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  async forgotPassword(@Body() body: { email: string }) {
+    return this.auth.forgotPassword(body.email);
+  }
+
+  @Public()
+  @Post('verify-reset-code')
+  @HttpCode(HttpStatus.OK)
+  async verifyResetCode(@Body() body: { email: string; code: string }) {
+    return this.auth.verifyResetCode(body.email, body.code);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  async resetPassword(@Body() body: { email: string; code: string; newPassword: string }) {
+    return this.auth.resetPassword(body.email, body.code, body.newPassword);
+  }
+
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(

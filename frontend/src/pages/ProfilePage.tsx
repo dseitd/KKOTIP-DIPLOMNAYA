@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,52 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/stores/auth.store';
 import { formatPrice } from '@/lib/utils';
 import { GeolocationFill } from '@/components/address/GeolocationFill';
-import type { Order, UserAddress } from '@/types';
-import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
+import type { Order, UserAddress, WishlistItem } from '@/types';
+import { MapPin, Plus, Pencil, Trash2, Heart, ArrowRight } from 'lucide-react';
+
+const ORDER_STEPS: { status: string; label: string }[] = [
+  { status: 'PENDING', label: 'Оформлен' },
+  { status: 'PAID', label: 'Оплачен' },
+  { status: 'PROCESSING', label: 'В работе' },
+  { status: 'SHIPPED', label: 'Отправлен' },
+  { status: 'DELIVERED', label: 'Доставлен' },
+];
+
+function OrderTimeline({ status }: { status: string }) {
+  if (status === 'CANCELLED' || status === 'REFUNDED') {
+    return (
+      <p className="text-xs font-medium text-red-500">
+        {status === 'CANCELLED' ? 'Отменён' : 'Возврат'}
+      </p>
+    );
+  }
+  const currentIdx = ORDER_STEPS.findIndex((s) => s.status === status);
+  return (
+    <div className="flex items-center gap-1 overflow-x-auto">
+      {ORDER_STEPS.map((step, i) => {
+        const done = i <= currentIdx;
+        const active = i === currentIdx;
+        return (
+          <div key={step.status} className="flex items-center gap-1 shrink-0">
+            <div className="flex flex-col items-center">
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  done ? (active ? 'bg-primary ring-2 ring-primary/30' : 'bg-primary/60') : 'bg-muted-foreground/30'
+                }`}
+              />
+              <span className={`text-[9px] mt-0.5 whitespace-nowrap ${active ? 'text-primary font-semibold' : done ? 'text-foreground/60' : 'text-muted-foreground/40'}`}>
+                {step.label}
+              </span>
+            </div>
+            {i < ORDER_STEPS.length - 1 && (
+              <div className={`h-px w-5 mb-3 ${i < currentIdx ? 'bg-primary/60' : 'bg-muted-foreground/20'}`} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const emptyAddress = {
   recipientName: '',
@@ -45,6 +89,12 @@ export function ProfilePage() {
   const { data: orders, isLoading } = useQuery({
     queryKey: ['orders'],
     queryFn: () => api.get<Order[]>('/orders'),
+    enabled: isAuthenticated,
+  });
+
+  const { data: wishlistItems, isLoading: wishlistLoading } = useQuery({
+    queryKey: ['wishlist'],
+    queryFn: () => api.get<WishlistItem[]>('/wishlist'),
     enabled: isAuthenticated,
   });
 
@@ -354,17 +404,19 @@ export function ProfilePage() {
                   className="border-border bg-card cursor-pointer hover:border-primary/50 transition-colors"
                   onClick={() => navigate(`/orders/${order.id}`)}
                 >
-                  <CardContent className="flex justify-between items-center py-4">
-                    <div>
-                      <p className="font-medium">Заказ #{order.id.slice(0, 8)}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(order.createdAt).toLocaleDateString('ru-RU')} ·{' '}
-                        {order.status}
+                  <CardContent className="py-4">
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <p className="font-medium">Заказ #{order.id.slice(0, 8)}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {new Date(order.createdAt).toLocaleDateString('ru-RU')}
+                        </p>
+                      </div>
+                      <p className="font-bold text-primary">
+                        {formatPrice(order.total)}
                       </p>
                     </div>
-                    <p className="font-bold text-primary">
-                      {formatPrice(order.total)}
-                    </p>
+                    <OrderTimeline status={order.status} />
                   </CardContent>
                 </Card>
               </motion.div>
@@ -373,6 +425,58 @@ export function ProfilePage() {
         ) : (
           <p className="text-muted-foreground">Заказов пока нет</p>
         )}
+
+        {/* Wishlist */}
+        <Card className="border-border bg-card mt-10">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Heart size={18} className="text-red-500" />
+              Избранное
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {wishlistLoading ? (
+              <div className="space-y-3">
+                {[1, 2].map((i) => (
+                  <Skeleton key={i} className="h-16 rounded-xl" />
+                ))}
+              </div>
+            ) : wishlistItems?.length ? (
+              <div className="space-y-3">
+                {wishlistItems.map((item) => (
+                  <div key={item.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-muted/50 transition-colors">
+                    <Link
+                      to={`/product/${item.product.brand?.slug}/${item.product.slug}`}
+                      className="flex items-center gap-3 flex-1 min-w-0"
+                    >
+                      <img
+                        src={item.product.images?.[0] ?? '/placeholder-product.webp'}
+                        alt={item.product.name}
+                        className="w-12 h-12 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm truncate">{item.product.name}</p>
+                        <p className="text-xs text-muted-foreground">{item.product.brand?.name}</p>
+                      </div>
+                    </Link>
+                    <div className="shrink-0 flex items-center gap-2">
+                      <span className="text-sm font-semibold">{formatPrice(Number(item.product.price))}</span>
+                      <Link
+                        to={`/product/${item.product.brand?.slug}/${item.product.slug}`}
+                        className="p-1.5 text-muted-foreground hover:text-primary transition-colors"
+                        aria-label="Перейти к товару"
+                      >
+                        <ArrowRight size={14} />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-sm">Нет сохранённых товаров</p>
+            )}
+          </CardContent>
+        </Card>
 
         <div className="mt-10 pt-6 border-t border-border/50">
           <Button
