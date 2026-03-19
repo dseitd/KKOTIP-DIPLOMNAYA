@@ -75,14 +75,13 @@ cd backend && npm test
 cd frontend && npm test
 ```
 
-## Production Deploy
+## Продакшн деплой
 
 ```bash
 docker-compose up -d --build
 ```
 
-## Project Structure
-
+## Структура проекта
 ```
 merchwork/
 ├── docker-compose.yml
