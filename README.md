@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-### 4. Open in browser
+### 4. Открыть в браузере
 
 - Frontend: http://localhost:5173
 - API: http://localhost:3000/api/v1
@@ -57,15 +57,15 @@ npm run dev
 - **Backend:** Nest в режиме `--watch` — при сохранении файлов сервер перезапускается сам.
 Перезагружать компьютер или вручную перезапускать процессы не нужно.
 
-### Test Accounts
+### Тестовые данные
 
-| Role | Email | Password |
+| Роль | Почта | Пароль |
 |------|-------|----------|
 | Admin | admin@merchwork.ru | Admin@2026!Secure |
 | Brand Owner (ZRD) | zrd@merchwork.ru | Brand@2026!Secure |
 | Customer | user@merchwork.ru | User@2026!Secure |
 
-## Running Tests
+## Запуск тестов
 
 ```bash
 # Backend
