@@ -27,8 +27,8 @@ import { SupportModule } from './modules/support/support.module';
 
 @Module({
   imports: [
-    // Keep backend runtime env in sync with Prisma CLI (.env in /backend)
-    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    // ../.env first, then backend/.env — Nest merges so repo-root .env wins on duplicate keys (matches docker-compose + README).
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../.env', '.env'] }),
     ThrottlerModule.forRoot([
       { name: 'short', ttl: 1000, limit: 3 },
       { name: 'medium', ttl: 10000, limit: 20 },
