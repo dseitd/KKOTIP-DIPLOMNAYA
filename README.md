@@ -60,11 +60,11 @@ MERCHWORK_SKIP_INFRA=1 npm run dev
 
 ## Тестовые аккаунты
 
-| Роль | Почта | Пароль | PIN |
-|---|---|---|---|
-| Admin | admin@merchwork.ru | Admin@2026!Secure | 15178 |
-| Brand Owner (ZRD) | zrd@merchwork.ru | Brand@2026!Secure | — |
-| Customer | user@merchwork.ru | User@2026!Secure | — |
+| Роль | Почта | Пароль |
+|---|---|---|
+| Admin | admin@merchwork.ru | Admin@2026!Secure |
+| Brand Owner (ZRD) | zrd@merchwork.ru | Brand@2026!Secure |
+| Customer | user@merchwork.ru | User@2026!Secure |
 
 ## Тесты
 
@@ -89,17 +89,64 @@ merchwork/
 ├── .env / .env.example
 ├── package.json
 ├── scripts/
-│   ├── bootstrap.sh
-│   ├── setup.sh
-│   ├── start-infra.sh
-│   ├── dev-lenient.sh
-│   └── install-orbstack-macos.sh
+│   ├── bootstrap.sh                 # первый полный запуск (setup + dev)
+│   ├── setup.sh                     # установка зависимостей, миграции, seed
+│   ├── start-infra.sh               # запуск Postgres/Redis
+│   ├── dev-lenient.sh               # fallback: только frontend, если инфра не поднялась
+│   └── install-orbstack-macos.sh    # helper для macOS
 ├── backend/
 │   ├── src/
+│   │   ├── main.ts                  # entrypoint + CORS + Helmet + Swagger
+│   │   ├── app.module.ts            # корневой модуль
+│   │   ├── prisma/                  # Prisma service/module
+│   │   ├── config/                  # Redis module и конфиг
+│   │   ├── common/
+│   │   │   ├── guards/              # JWT / roles guards
+│   │   │   ├── interceptors/        # audit interceptor
+│   │   │   ├── filters/             # exception filters
+│   │   │   ├── pipes/               # validation / sanitize pipes
+│   │   │   ├── decorators/          # @Public, @Roles, @CurrentUser
+│   │   │   └── constants/           # общие константы
+│   │   └── modules/
+│   │       ├── auth/
+│   │       ├── users/
+│   │       ├── brands/
+│   │       ├── products/
+│   │       ├── orders/
+│   │       ├── cart/
+│   │       ├── payments/
+│   │       ├── pages/
+│   │       ├── upload/
+│   │       ├── media/
+│   │       ├── discounts/
+│   │       ├── reviews/
+│   │       ├── wishlist/
+│   │       ├── analytics/
+│   │       ├── stats/
+│   │       ├── support/
+│   │       ├── admin/
+│   │       └── audit/
 │   ├── prisma/
-│   └── test/
+│   │   ├── schema.prisma
+│   │   ├── seed.ts
+│   │   └── migrations/
+│   └── test/                        # unit / integration
 └── frontend/
     ├── src/
+    │   ├── main.tsx                 # app bootstrap + router
+    │   ├── layouts/                 # layout-обертки (в т.ч. admin)
+    │   ├── pages/                   # страницы маршрутов
+    │   ├── components/
+    │   │   ├── ui/                  # базовые UI-компоненты
+    │   │   ├── layout/              # header/footer/nav
+    │   │   ├── dashboard/           # компоненты личного кабинета/админки
+    │   │   ├── catalog/             # карточки товаров, фильтры
+    │   │   └── editor/              # page-builder UI
+    │   ├── stores/                  # Zustand stores
+    │   ├── hooks/                   # react hooks
+    │   ├── lib/                     # api client, utils
+    │   ├── types/                   # типы и интерфейсы
+    │   └── styles/                  # глобальные стили
     └── tests/
 ```
 
