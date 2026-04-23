@@ -27,8 +27,8 @@ import { SupportModule } from './modules/support/support.module';
 
 @Module({
   imports: [
-    // ../.env first, then backend/.env — Nest merges so repo-root .env wins on duplicate keys (matches docker-compose + README).
-    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../.env', '.env'] }),
+    // Use only repo-root .env to avoid stale backend/.env overriding DB credentials.
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['../.env'] }),
     ThrottlerModule.forRoot([
       { name: 'short', ttl: 1000, limit: 3 },
       { name: 'medium', ttl: 10000, limit: 20 },
