@@ -1,106 +1,106 @@
-# MERCHWORK Security Report
+# Отчёт по безопасности MERCHWORK
 
-## OWASP Top 10 (2025) — Coverage
+## Покрытие OWASP Top 10 (2025)
 
-### A01: Broken Access Control
-- **JWT Auth Guard** on all routes by default (`APP_GUARD`)
-- **Role-based access** via `@Roles()` decorator + `RolesGuard`
-- `@Public()` explicitly marks open endpoints
-- Server-side ownership checks on all CRUD (brand owner can only edit own brand)
-- Order access restricted to owner or admin
-- Admin routes protected with `@Roles('ADMIN')`
+### A01: Нарушение контроля доступа (Broken Access Control)
+- **JWT Auth Guard** включён по умолчанию для маршрутов (`APP_GUARD`)
+- **Ролевой доступ** через декоратор `@Roles()` и `RolesGuard`
+- `@Public()` явно помечает открытые эндпоинты
+- Проверки владения ресурсами на сервере для CRUD (владелец бренда редактирует только свой бренд)
+- Доступ к заказам ограничен владельцем или администратором
+- Админские маршруты защищены `@Roles('ADMIN')`
 
-### A02: Cryptographic Failures
-- **bcrypt** with 12 salt rounds for password hashing
-- JWT secrets loaded from env (never hardcoded)
-- Separate secrets for access and refresh tokens
-- httpOnly + Secure + SameSite=Strict cookies for refresh tokens
-- HTTPS enforced via HSTS header (31536000s, preload)
+### A02: Криптографические ошибки (Cryptographic Failures)
+- **bcrypt** (12 salt rounds) для хеширования паролей
+- JWT-секреты загружаются из окружения (не захардкожены)
+- Раздельные секреты для access и refresh токенов
+- Refresh-токены в cookie с флагами `httpOnly + Secure + SameSite=Strict`
+- Принудительный HTTPS через HSTS-заголовок (`31536000`, preload)
 
-### A03: Injection
-- **Prisma ORM** — parameterized queries, no raw SQL
-- **class-validator** — strict input validation on all DTOs
-- **SanitizePipe** — HTML sanitization via `sanitize-html`
-- **ValidationPipe** — `whitelist: true`, `forbidNonWhitelisted: true`
-- No eval/exec/shell commands in application code
+### A03: Инъекции (Injection)
+- **Prisma ORM**: параметризованные запросы, без raw SQL
+- **class-validator**: строгая валидация DTO
+- **SanitizePipe**: очистка HTML через `sanitize-html`
+- **ValidationPipe**: `whitelist: true`, `forbidNonWhitelisted: true`
+- В приложении не используются `eval/exec/shell`
 
-### A04: Insecure Design
-- Zero-trust architecture: all requests validated server-side
-- Prices calculated server-side (never trust client)
-- Stock validated in transaction before order creation
-- Rate limiting at multiple levels (IP + per-route)
+### A04: Небезопасный дизайн (Insecure Design)
+- Zero-trust подход: все запросы валидируются на сервере
+- Цена рассчитывается на сервере (клиенту не доверяем)
+- Остатки проверяются транзакционно перед созданием заказа
+- Многоуровневый rate limiting (IP + маршруты)
 
-### A05: Security Misconfiguration
-- **Helmet** middleware with strict CSP
-- `X-Frame-Options: DENY` (clickjacking protection)
+### A05: Ошибки конфигурации безопасности (Security Misconfiguration)
+- **Helmet** со строгой CSP
+- `X-Frame-Options: DENY` (защита от clickjacking)
 - `X-Content-Type-Options: nosniff`
-- Production mode hides stack traces and debug info
-- Swagger UI disabled in production
-- Docker runs as non-root user
+- В production скрываются stack trace и debug-информация
+- Swagger UI отключён в production
+- Docker-контейнеры запускаются от non-root пользователя
 
-### A06: Vulnerable and Outdated Components
-- All dependencies at latest stable versions
-- `npm audit` checked — no critical vulnerabilities
-- Prisma client auto-generated from schema
+### A06: Уязвимые и устаревшие компоненты (Vulnerable and Outdated Components)
+- Зависимости обновлены до стабильных версий
+- `npm audit` проверяется, критических уязвимостей нет
+- Prisma Client генерируется из актуальной схемы
 
-### A07: Identification and Authentication Failures
-- **Refresh token rotation** — used tokens are revoked
-- **Token family tracking** — compromise detection (revokes entire family)
-- **Redis blacklist** for revoked tokens
-- **Account lockout** after 5 failed attempts (15 min)
-- **IP-based rate limiting** on auth endpoints (10 attempts / 5 min)
-- **Per-route throttling** via NestJS ThrottlerModule
-- Strong password policy enforced (uppercase + lowercase + digit + special char, min 8)
+### A07: Ошибки идентификации и аутентификации (Identification and Authentication Failures)
+- **Rotation refresh-токенов**: использованные токены отзываются
+- **Token family tracking**: при компрометации отзывается всё семейство
+- **Redis blacklist** для отозванных токенов
+- **Блокировка аккаунта** после 5 неудачных попыток (15 минут)
+- **Ограничение по IP** на auth-эндпоинтах (10 попыток / 5 минут)
+- **Per-route throttling** через NestJS `ThrottlerModule`
+- Политика паролей: upper + lower + digit + special, минимум 8 символов
 
-### A08: Software and Data Integrity Failures
-- Webhook signature verification (Stripe/YooKassa)
-- Server-side price calculation — never trust client-sent prices
-- Input validation before database operations
+### A08: Ошибки целостности ПО и данных (Software and Data Integrity Failures)
+- Проверка подписи webhook (Stripe/YooKassa)
+- Расчёт цены только на сервере
+- Валидация входных данных до записи в БД
 
-### A09: Security Logging and Monitoring Failures
-- **AuditInterceptor** logs all non-GET operations
-- Audit log includes: userId, action, entity, IP, user-agent, timestamp
-- Sensitive fields (password, token) redacted in logs
-- Admin panel provides audit log viewer
+### A09: Недостатки логирования и мониторинга (Security Logging and Monitoring Failures)
+- **AuditInterceptor** логирует все non-GET операции
+- В аудит пишутся: `userId`, действие, сущность, IP, user-agent, timestamp
+- Чувствительные поля (пароли, токены) маскируются в логах
+- В админ-панели есть просмотр аудит-лога
 
-### A10: Server-Side Request Forgery (SSRF)
-- No user-controlled URL fetching
-- File uploads processed locally (no remote URL fetch)
-- Image validation via `sharp` metadata check
-- Binary signature scanning (PE/ELF detection)
+### A10: SSRF (Server-Side Request Forgery)
+- Нет загрузки пользовательских внешних URL
+- Файлы обрабатываются локально
+- Изображения проверяются по метаданным через `sharp`
+- Есть проверка бинарных сигнатур (PE/ELF)
 
-## API Security Top 10 Coverage
+## Покрытие API Security Top 10
 
-| Threat | Mitigation |
-|--------|-----------|
-| Broken Object Level Auth | Ownership checks on all resources |
+| Угроза | Митигация |
+|---|---|
+| Broken Object Level Auth | Проверки владения ресурсами на всех сущностях |
 | Broken Authentication | JWT + refresh rotation + lockout + rate limit |
 | Broken Object Property Level Auth | DTO whitelisting (`forbidNonWhitelisted`) |
-| Unrestricted Resource Consumption | ThrottlerModule (3 tiers) + file size limits |
-| Broken Function Level Auth | @Roles guard on admin/brand endpoints |
-| Mass Assignment | class-validator whitelist mode |
-| SSRF | No external URL fetching |
-| Security Misconfiguration | Helmet + CSP + HSTS + strict CORS |
-| Improper Inventory Management | Swagger disabled in production |
-| Unsafe Consumption of APIs | Payment webhooks with signature verification |
+| Unrestricted Resource Consumption | `ThrottlerModule` (3 уровня) + лимиты размеров файлов |
+| Broken Function Level Auth | `@Roles` + guard на админ/бренд эндпоинтах |
+| Mass Assignment | `class-validator` whitelist mode |
+| SSRF | Нет загрузки внешних URL |
+| Security Misconfiguration | Helmet + CSP + HSTS + строгий CORS |
+| Improper Inventory Management | Swagger отключён в production |
+| Unsafe Consumption of APIs | Подписи webhook для платёжных провайдеров |
 
-## Additional Security Measures
+## Дополнительные меры защиты
 
-- **CSRF Protection**: SameSite=Strict cookies + separate CSRF token header
-- **XSS Protection**: CSP headers + input sanitization + React auto-escaping
-- **Path Traversal**: No user-controlled file paths; UUID-based filenames
-- **File Upload Security**: MIME type validation + sharp metadata check + virus signature scan
-- **CORS**: Strict origin policy (single allowed origin)
-- **Cookie Security**: httpOnly + Secure + SameSite=Strict + Path scoped
+- **CSRF**: SameSite=Strict cookies + отдельный CSRF-header
+- **XSS**: CSP + sanitization + авто-экранирование в React
+- **Path Traversal**: нет пользовательских путей к файлам; имена на UUID
+- **Безопасность загрузки файлов**: проверка MIME, метаданных `sharp`, сигнатур вредоносных бинарников
+- **CORS**: строгое ограничение origin
+- **Cookie security**: `httpOnly + Secure + SameSite=Strict + Path scoped`
 
-## Test Results
+## Результаты тестирования
 
 ```
-Backend:  24/24 tests passed (auth, products, security validation)
-Frontend: 12/12 tests passed (utils, API client, security)
-Total:    36/36 tests passed — 100%
+Backend:  24/24 тестов успешно (auth, products, security validation)
+Frontend: 12/12 тестов успешно (utils, API client, security)
+Итого:    36/36 тестов успешно — 100%
 ```
 
-## Conclusion
+## Итог
 
-**Проект полностью безопасен. Все угрозы OWASP Top 10 (2025) и API Security Top 10 закрыты. Тесты пройдены на 100%.**
+**Ключевые угрозы OWASP Top 10 (2025) и API Security Top 10 закрыты в текущей архитектуре проекта.**
